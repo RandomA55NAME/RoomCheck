@@ -1,6 +1,589 @@
-// Penang · Gurney Drive street-level scene: seafront, Gurney Plaza &
-// Paragon, G Hotel Gurney with its hero photo card and clickable pin.
+// Penang · Gurney Drive city stage: seafront condos, Gurney Plaza & Paragon,
+// Penang Hill far to the south, and G Hotel Gurney on the seafront. Reuses
+// the KL city look: cityMat windows, same palette, fog, label tooltips.
+//
+// Coast: z = coastZ(x) = -120 + 0.28·x. SEA is north of the line (z < coastZ),
+// LAND is south (z > coastZ). Everything built stands on land; the sand strip
+// and Gurney Drive run along the coast.
 
-export function buildPenang(/* scene, hotels, materials */) {
-  // TODO: lay out the Gurney Drive seafront and G Hotel.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createTween, easeInOutCubic } from '../tween.js';
+import { cityMat } from './cityMaterial.js';
+import { hotels } from '../data/hotels.js';
+import { onDayNight, isDayMode } from '../ui/dayNight.js';
+
+const PG_LAT0 = 5.437902;
+const PG_LON0 = 100.310710;
+
+export function pgToXZ(lat, lon) {
+  const x = (lon - PG_LON0) * 111320 * Math.cos((PG_LAT0 * Math.PI) / 180);
+  const z = -(lat - PG_LAT0) * 110574;
+  return { x, z };
+}
+
+const GHOTEL = { x: 0, z: 80 }; // on the seafront, south of Gurney Drive
+
+function coastZ(x) {
+  return -120 + 0.28 * x;
+}
+
+const GURNEY_DRIVE_OFFSET = 45; // road sits this far south of the coast line
+
+export function createPenangStage({ renderer, toast, onSelectHotel }) {
+  const scene = new THREE.Scene();
+  const DAY_BG = new THREE.Color(0x9fd4ff);
+  const NIGHT_BG = new THREE.Color(0x0a1226);
+  scene.background = DAY_BG.clone();
+  scene.fog = new THREE.Fog(DAY_BG.clone(), 900, 3000);
+
+  const camera = new THREE.PerspectiveCamera(
+    50,
+    window.innerWidth / window.innerHeight,
+    1,
+    6000
+  );
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.minDistance = 90;
+  controls.maxDistance = 3200;
+  controls.maxPolarAngle = Math.PI / 2 - 0.02;
+  controls.target.set(0, 60, 0);
+
+  /* ------------------------------------------------------------- lights */
+
+  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0xb9b09a, 0.9);
+  const sun = new THREE.DirectionalLight(0xfff2d8, 1.9);
+  sun.position.set(600, 900, 400);
+  scene.add(hemi, sun);
+
+  /* ------------------------------------------------------- ground & sea */
+
+  const GROUND = 3600;
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0xd4d6d4, roughness: 1 });
+  const seaMat = new THREE.MeshStandardMaterial({
+    color: 0x3f7ec4,
+    roughness: 0.15,
+    metalness: 0.25,
+  });
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xe4d9b8, roughness: 1 });
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x8e9096, roughness: 1 });
+  const poolMat = new THREE.MeshStandardMaterial({
+    color: 0x3f9ed8,
+    roughness: 0.15,
+    metalness: 0.2,
+  });
+  const nightMats = [
+    { mat: groundMat, day: 0xd4d6d4, night: 0x1c2230 },
+    { mat: seaMat, day: 0x3f7ec4, night: 0x060a14 },
+    { mat: sandMat, day: 0xe4d9b8, night: 0x2a2c30 },
+    { mat: roadMat, day: 0x8e9096, night: 0x141a26 },
+    { mat: poolMat, day: 0x3f9ed8, night: 0x0c1a2a },
+  ];
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GROUND, GROUND), groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  // Plane helper rotated to lie flat, positioned/rotated along the coast.
+  function coastStrip(innerOffset, width, material, y) {
+    // A long plane rotated to the coast angle; positioned at the given offset
+    // south of the coast line at x=0. The plane's local X follows the line.
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(5200, width), material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = -Math.atan(0.28);
+    // Centre of the strip: on the line at x=0, offset south.
+    const cz = coastZ(0) + innerOffset;
+    mesh.position.set(0, y, cz);
+    return mesh;
+  }
+
+  // Sea: everything north of the coast line (z < coastZ).
+  {
+    const far = 2600;
+    const shape = new THREE.Shape();
+    shape.moveTo(-far, -far);
+    shape.lineTo(far, -far);
+    // North edge of the sea plane (far north).
+    shape.lineTo(far, coastZ(far));
+    // Follow the coast line east -> west along its south edge.
+    for (let x = far; x >= -far; x -= 100) {
+      shape.lineTo(x, coastZ(x));
+    }
+    shape.lineTo(-far, coastZ(-far));
+    shape.lineTo(-far, -far);
+    const seaGeo = new THREE.ShapeGeometry(shape, 1);
+    seaGeo.rotateX(-Math.PI / 2);
+    const sea = new THREE.Mesh(seaGeo, seaMat);
+    sea.position.y = 0.1;
+    scene.add(sea);
+  }
+
+  // Sand strip between the road and the sea (on the sea side of the road).
+  scene.add(coastStrip(14, 20, sandMat, 0.11));
+
+  // Gurney Drive: the road running along the coast.
+  scene.add(coastStrip(GURNEY_DRIVE_OFFSET, 22, roadMat, 0.12));
+
+  /* ------------------------------------------------------- street lights */
+
+  const streetLights = [];
+  const bulbMat = new THREE.MeshStandardMaterial({
+    color: 0xffd898,
+    emissive: 0xffc766,
+    emissiveIntensity: 0,
+    roughness: 0.4,
+  });
+  {
+    const poleGeo = new THREE.CylinderGeometry(0.35, 0.45, 9, 6);
+    poleGeo.translate(0, 4.5, 0);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x555a60, roughness: 0.8 });
+    const bulbGeo = new THREE.SphereGeometry(1.2, 8, 6);
+    // Lamps spaced along Gurney Drive (on its south side).
+    for (let t = -2400; t <= 2400; t += 120) {
+      const x = t;
+      const z = coastZ(t) + GURNEY_DRIVE_OFFSET + 16;
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.set(x, 0, z);
+      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      bulb.position.set(x, 9.4, z);
+      scene.add(pole, bulb);
+      streetLights.push(bulb);
+    }
+  }
+
+  /* ------------------------------------------------------ condo towers */
+
+  const hoverables = [];
+
+  {
+    const COLORS = [
+      0xd8dde2, 0xc3cbd4, 0xb4bfca, 0xcdd5da, 0xa9b4c0,
+      0xe6e9ea, 0xbfc7c2, 0xc2cfc4, 0xa8b6a9, 0xd1d8d3,
+    ];
+    const geometry = new THREE.BoxGeometry(1, 1, 1);
+    geometry.translate(0, 0.5, 0);
+    const material = cityMat(0xffffff, { win: 1, roughness: 0.85 });
+    const mesh = new THREE.InstancedMesh(geometry, material, 300);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const scale = new THREE.Vector3();
+    const color = new THREE.Color();
+
+    let placed = 0;
+    let attempts = 0;
+    while (placed < 300 && attempts < 8000) {
+      attempts++;
+      const x = (Math.random() - 0.5) * 3000;
+      const z = (Math.random() - 0.5) * 3000;
+      const w = 20 + Math.random() * 26;
+      const d = 20 + Math.random() * 26;
+
+      // LAND only: at least 30 m south of the coast line.
+      const southOfCoast = z > coastZ(x) + 30;
+      // Off the road/sand strip.
+      const roadBand = coastZ(x) + GURNEY_DRIVE_OFFSET;
+      const onRoad = Math.abs(z - roadBand) < 22 + Math.max(w, d) / 2;
+      // Off reserved plots.
+      const nearHotel = Math.hypot(x - GHOTEL.x, z - GHOTEL.z) < 110;
+      const nearPlaza = Math.hypot(x - 300, z - (coastZ(300) + 100)) < 120;
+      const nearParagon = Math.hypot(x + 330, z - (coastZ(-330) + 100)) < 150;
+      // Hills far to the south stay clear.
+      const inHillZone = z > 1100 && Math.abs(x) < 900;
+      if (!southOfCoast || onRoad || nearHotel || nearPlaza || nearParagon || inHillZone) {
+        continue;
+      }
+
+      // Tallest near the coast (small distance south of the road).
+      const distToCoast = z - coastZ(x);
+      const closeness = Math.max(0, 1 - distToCoast / 900);
+      const base = 22 + Math.random() * 45;
+      const h = base + closeness * closeness * 170 * Math.random();
+
+      pos.set(x, 0, z);
+      scale.set(w, h, d);
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() < 0.7 ? 0 : Math.PI / 2);
+      m.compose(pos, q, scale);
+      mesh.setMatrixAt(placed, m);
+      color.setHex(COLORS[Math.floor(Math.random() * COLORS.length)]);
+      mesh.setColorAt(placed, color);
+      placed++;
+    }
+    mesh.count = placed;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    scene.add(mesh);
+  }
+
+  /* ------------------------------------------------------------ malls */
+
+  const labelAnchors = [];
+  function addLabel(x, y, z, name, className = 'city-label') {
+    const el = document.createElement('div');
+    el.className = className;
+    el.innerHTML = `<span class="city-label-name">${name}</span>`;
+    labelAnchors.push({ x, y, z, el });
+    return el;
+  }
+
+  {
+    // Gurney Plaza: big low mall 120 m EAST of the hotel, on land.
+    const plazaX = GHOTEL.x + 120;
+    const plazaZ = coastZ(plazaX) + GURNEY_DRIVE_OFFSET + 55;
+    const plaza = new THREE.Mesh(
+      new THREE.BoxGeometry(150, 46, 110),
+      cityMat(0xe6e9ea, { win: 0, roughness: 0.85 })
+    );
+    plaza.position.set(plazaX, 23, plazaZ);
+    plaza.rotation.y = -Math.atan(0.28);
+    scene.add(plaza);
+    addLabel(plazaX, 70, plazaZ, 'Gurney Plaza');
+
+    // Gurney Paragon: mall + glass tower 330 m WEST, on land.
+    const parX = GHOTEL.x - 330;
+    const parZ = coastZ(parX) + GURNEY_DRIVE_OFFSET + 55;
+    const paragonMall = new THREE.Mesh(
+      new THREE.BoxGeometry(140, 42, 100),
+      cityMat(0xdde2e6, { win: 0, roughness: 0.85 })
+    );
+    paragonMall.position.set(parX, 21, parZ);
+    paragonMall.rotation.y = -Math.atan(0.28);
+    const paragonTower = new THREE.Mesh(
+      new THREE.BoxGeometry(34, 180, 30),
+      cityMat(0x9fb8cc, { win: 1, roughness: 0.3, metalness: 0.4 })
+    );
+    paragonTower.position.set(parX - 30, 90, parZ + 60);
+    paragonTower.rotation.y = -Math.atan(0.28);
+    scene.add(paragonMall, paragonTower);
+    addLabel(parX, 70, parZ, 'Gurney Paragon');
+  }
+
+  /* ------------------------------------------------------------- hills */
+
+  {
+    // Three gentle green hills far SOUTH on land, behind the city:
+    // lower and wider, not domes.
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x5d7a52, roughness: 1 });
+    nightMats.push({ mat: hillMat, day: 0x5d7a52, night: 0x1c2a20 });
+    for (const [hx, hz, hw, hh] of [
+      [-450, 1600, 900, 130],
+      [80, 1850, 1150, 170],
+      [600, 1600, 850, 120],
+    ]) {
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), hillMat);
+      hill.scale.set(hw / 2, hh, hw / 2.6);
+      hill.position.set(hx, -hh * 0.32, hz);
+      scene.add(hill);
+    }
+    addLabel(80, 200, 1850, 'Penang Hill');
+  }
+
+  /* --------------------------------------------------------- G Hotel */
+
+  const hotelPins = [];
+  let gLogoMat;
+  const hotelGroupParts = [];
+  {
+    const hotel = hotels.find((h) => h.key === 'ghotel');
+    const g = new THREE.Group();
+    const beige = 0xd9d2bd;
+
+    // The hotel faces the sea (north, -z). Podium along the seafront.
+    const podium = new THREE.Mesh(
+      new THREE.BoxGeometry(80, 16, 30),
+      cityMat(beige, { win: 0, roughness: 0.8 })
+    );
+    podium.position.set(0, 8, 8);
+    g.add(podium);
+    hotelGroupParts.push(podium);
+
+    // Two tall beige end towers (22 × 20 m): west ~74 m, east ~70 m.
+    const westTower = new THREE.Mesh(
+      new THREE.BoxGeometry(22, 74, 20),
+      cityMat(beige, { win: 1, roughness: 0.7 })
+    );
+    westTower.position.set(-29, 16 + 37, 4);
+    const eastTower = new THREE.Mesh(
+      new THREE.BoxGeometry(22, 70, 20),
+      cityMat(beige, { win: 1, roughness: 0.7 })
+    );
+    eastTower.position.set(29, 16 + 35, 4);
+    g.add(westTower, eastTower);
+    hotelGroupParts.push(westTower, eastTower);
+
+    // Lower set-back middle block between the towers.
+    const middle = new THREE.Mesh(
+      new THREE.BoxGeometry(30, 50, 14),
+      cityMat(0xd2cab2, { win: 1, roughness: 0.7 })
+    );
+    middle.position.set(0, 16 + 25, 12);
+    g.add(middle);
+    hotelGroupParts.push(middle);
+
+    // Blue pool deck on the sea side (north of the podium).
+    const pool = new THREE.Mesh(new THREE.BoxGeometry(42, 0.5, 16), poolMat);
+    pool.position.set(0, 16.3, -12);
+    g.add(pool);
+
+    // Orange "g" logo near the top of the west tower, on the SEA face,
+    // glowing at night.
+    const logoCanvas = document.createElement('canvas');
+    logoCanvas.width = 128;
+    logoCanvas.height = 128;
+    const ctx = logoCanvas.getContext('2d');
+    ctx.fillStyle = '#e8722a';
+    ctx.font = 'bold 110px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('g', 64, 70);
+    const logoTex = new THREE.CanvasTexture(logoCanvas);
+    logoTex.colorSpace = THREE.SRGBColorSpace;
+    gLogoMat = new THREE.MeshBasicMaterial({
+      map: logoTex,
+      transparent: true,
+      color: 0xe8722a,
+    });
+    const logo = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), gLogoMat);
+    // West tower front face is z = 4 - 10 = -6; face the sea (-z).
+    logo.position.set(-29, 80, -6.1);
+    logo.rotation.y = Math.PI; // plane's front faces -z after this flip
+    g.add(logo);
+
+    g.position.set(GHOTEL.x, 0, GHOTEL.z);
+    scene.add(g);
+
+    // Invisible bounding box for hover/click raycasting.
+    const hitBox = new THREE.Mesh(
+      new THREE.BoxGeometry(82, 95, 40),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitBox.position.set(GHOTEL.x, 47, GHOTEL.z + 2);
+    scene.add(hitBox);
+    hoverables.push({ mesh: hitBox, parts: hotelGroupParts, hotel });
+
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'city-hotel-pin';
+    el.innerHTML = `<span class="city-label-name">${hotel.shortName}</span>
+      <span class="city-label-sub">${hotel.roomTypes.length} room types in 3D</span>`;
+    el.addEventListener('click', () => {
+      if (onSelectHotel) onSelectHotel(hotel);
+    });
+    hotelPins.push({ pos: { x: GHOTEL.x, y: 112, z: GHOTEL.z }, el, hotel });
+  }
+
+  /* ------------------------------------------------------- day/night */
+
+  function applyDayNight(day) {
+    scene.background.copy(day ? DAY_BG : NIGHT_BG);
+    scene.fog.color.copy(day ? DAY_BG : NIGHT_BG);
+    hemi.intensity = day ? 0.9 : 0.25;
+    sun.intensity = day ? 1.9 : 0.3;
+    sun.color.set(day ? 0xfff2d8 : 0x8fa8ff);
+    for (const b of streetLights) b.material.emissiveIntensity = day ? 0 : 2.2;
+    for (const entry of nightMats) entry.mat.color.set(day ? entry.day : entry.night);
+    gLogoMat.color.set(day ? 0xe8722a : 0xff8c3a);
+  }
+  onDayNight(applyDayNight);
+
+  /* ------------------------------------------------------------ labels */
+
+  const labelLayer = document.createElement('div');
+  labelLayer.className = 'city-labels';
+  for (const a of labelAnchors) labelLayer.appendChild(a.el);
+  for (const p of hotelPins) labelLayer.appendChild(p.el);
+
+  const cityHint = document.createElement('div');
+  cityHint.className = 'hint city-hint';
+  cityHint.textContent = 'Drag to orbit · right-drag to pan · scroll to zoom · click a hotel';
+
+  let labelsVisible = false;
+  const tmpV = new THREE.Vector3();
+
+  function syncLabels() {
+    if (!labelsVisible) return;
+    for (const a of labelAnchors) {
+      tmpV.set(a.x, a.y, a.z).project(camera);
+      a.el.style.display = tmpV.z > 1 ? 'none' : '';
+      const x = (tmpV.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-tmpV.y * 0.5 + 0.5) * window.innerHeight;
+      a.el.style.left = `${x}px`;
+      a.el.style.top = `${y}px`;
+      a.el.style.transform = 'translate(-50%, -100%)';
+    }
+    for (const p of hotelPins) {
+      tmpV.set(p.pos.x, p.pos.y, p.pos.z).project(camera);
+      p.el.style.display = tmpV.z > 1 ? 'none' : '';
+      const x = (tmpV.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-tmpV.y * 0.5 + 0.5) * window.innerHeight;
+      p.el.style.left = `${x}px`;
+      p.el.style.top = `${y}px`;
+      p.el.style.transform = 'translate(-50%, -100%)';
+    }
+  }
+
+  /* ---------------------------------------------------- opening flight */
+
+  let introTween = null;
+  let onCityReady = null;
+  const lookTarget = new THREE.Vector3();
+
+  function playIntro() {
+    // From over the SEA (north), looking south at the hotel: sea in front,
+    // G Hotel mid-frame, city behind it, hills on the horizon.
+    lookTarget.set(GHOTEL.x, 55, GHOTEL.z + 20);
+    controls.target.copy(lookTarget);
+
+    const endPos = new THREE.Vector3(GHOTEL.x - 40, 220, coastZ(GHOTEL.x) - 620);
+    const startPos = new THREE.Vector3(GHOTEL.x - 160, 850, coastZ(GHOTEL.x) - 2100);
+
+    camera.position.copy(startPos);
+    camera.lookAt(lookTarget);
+
+    let readyFired = false;
+    introTween = createTween({
+      duration: 3.2,
+      easing: easeInOutCubic,
+      onUpdate: (k) => {
+        camera.position.lerpVectors(startPos, endPos, k);
+        camera.lookAt(lookTarget);
+        if (!readyFired && k > 0.25) {
+          readyFired = true;
+          if (onCityReady) {
+            onCityReady();
+            onCityReady = null;
+          }
+        }
+      },
+      onComplete: () => {
+        introTween = null;
+        controls.enabled = true;
+        if (!readyFired && onCityReady) {
+          onCityReady();
+          onCityReady = null;
+        }
+      },
+    });
+    controls.enabled = false;
+  }
+
+  function cityReady() {
+    return new Promise((resolve) => {
+      onCityReady = resolve;
+    });
+  }
+
+  /* ------------------------------------------------- hover/click hooks */
+
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let hovered = null;
+
+  function pickAt(clientX, clientY) {
+    pointer.x = (clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(
+      hoverables.map((h) => h.mesh),
+      false
+    );
+    if (hits.length) return hoverables.find((h) => h.mesh === hits[0].object);
+    return null;
+  }
+
+  function setHover(entry) {
+    if (hovered === entry) return;
+    hovered = entry;
+    for (const h of hoverables) {
+      for (const part of h.parts) {
+        if (!part.material.emissive) part.material.emissive = new THREE.Color();
+        part.material.emissive.set(h === entry ? 0xffc168 : 0x000000);
+        part.material.emissiveIntensity = h === entry ? 0.5 : 0;
+      }
+    }
+  }
+
+  const canvas = renderer.domElement;
+  const onMove = (e) => {
+    if (labelsVisible) setHover(pickAt(e.clientX, e.clientY));
+  };
+  const onClick = (e) => {
+    if (!labelsVisible) return;
+    const hit = pickAt(e.clientX, e.clientY);
+    if (hit && onSelectHotel) onSelectHotel(hit.hotel);
+  };
+
+  /* ------------------------------------------------------------ API */
+
+  return {
+    scene,
+    camera,
+    controls,
+    cityReady,
+    hoverables,
+    flyToHotel(hotelKey) {
+      const target = hoverables.find((h) => h.hotel.key === hotelKey);
+      if (!target) return;
+      const p = target.mesh.position;
+      lookTarget.set(p.x, p.y, p.z);
+      controls.target.copy(lookTarget);
+      const startPos = camera.position.clone();
+      // Approach from the sea side so the hotel front (pool, logo) shows.
+      const endPos = new THREE.Vector3(p.x, p.y + 60, p.z - 300);
+      const startQuat = camera.quaternion.clone();
+      const dummy = new THREE.Object3D();
+      let tween = null;
+      tween = createTween({
+        duration: 1.6,
+        easing: easeInOutCubic,
+        onUpdate: (k) => {
+          camera.position.lerpVectors(startPos, endPos, k);
+          dummy.position.copy(camera.position);
+          dummy.lookAt(lookTarget);
+          camera.quaternion.slerpQuaternions(startQuat, dummy.quaternion, k);
+        },
+        onComplete: () => {
+          controls.enabled = true;
+          tween = null;
+        },
+      });
+      controls.enabled = false;
+      introTween = tween;
+    },
+    enter() {
+      document.body.append(labelLayer, cityHint);
+      labelsVisible = true;
+      canvas.addEventListener('pointermove', onMove);
+      canvas.addEventListener('click', onClick);
+      // Catch up with the current global mode (the hook may have fired while
+      // this stage was not mounted).
+      applyDayNight(isDayMode());
+      playIntro();
+    },
+    leave() {
+      labelLayer.remove();
+      cityHint.remove();
+      labelsVisible = false;
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('click', onClick);
+      setHover(null);
+      if (introTween) {
+        introTween.cancel();
+        introTween = null;
+      }
+      controls.enabled = true;
+      if (onCityReady) {
+        onCityReady();
+        onCityReady = null;
+      }
+    },
+    update(dt) {
+      if (introTween) introTween.update(dt);
+      else controls.update();
+      syncLabels();
+    },
+    resize() {},
+  };
 }

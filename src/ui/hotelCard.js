@@ -1,0 +1,143 @@
+// Shared right-hand hotel card, used by both city stages. Shows the hero
+// photo, name, address, facts line, room type rows (click → enter room),
+// the booking widget (placeholder) and the hotel's note from notes/data.md.
+// Hotels with 2+ room types also get the "compare floor plans" button
+// (placeholder — built later).
+
+import { hotels } from '../data/hotels.js';
+import { rooms } from '../data/rooms.js';
+
+export function createHotelCard({ onSelectRoom }) {
+  let cardEl = null;
+  let currentHotel = null;
+
+  function roomRow(hotel, room) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'hotel-room-row';
+    const thumb = document.createElement('img');
+    thumb.src = `assets/${room.photos[0]}`;
+    thumb.alt = `${room.name} listing photo`;
+    thumb.loading = 'lazy';
+    const info = document.createElement('div');
+    info.className = 'hotel-room-info';
+    const name = document.createElement('span');
+    name.className = 'hotel-room-name';
+    name.textContent = room.name;
+    const meta = document.createElement('span');
+    meta.className = 'hotel-room-meta';
+    meta.textContent = `${room.listedSize} · ${shortBeds(room.beds)} · max ${room.maxGuests}`;
+    info.append(name, meta);
+    const badge = document.createElement('span');
+    badge.className = 'hotel-room-badge';
+    badge.textContent = `fits ${Math.max(2, Math.min(room.maxGuests, 2))}`;
+    row.append(thumb, info, badge);
+    row.addEventListener('click', () => {
+      if (onSelectRoom) onSelectRoom(hotel, room);
+    });
+    return row;
+  }
+
+  function shortBeds(beds) {
+    // "1 King (1.93 × 2.03 m)" -> "1 King"; "2 Twin (1.2 × 2.0 m each)" -> "2 Twin"
+    const m = beds.match(/^(\d+\s+\w+)/);
+    return m ? m[1] : beds;
+  }
+
+  function open(hotel) {
+    close();
+    currentHotel = hotel;
+
+    // Hero photo: the hotel's own if it has one, else the first room photo.
+    const heroFile =
+      hotel.heroPhoto || rooms.find((r) => r.key === hotel.roomTypes[0])?.photos[0];
+
+    cardEl = document.createElement('aside');
+    cardEl.className = 'hotel-card';
+
+    const hero = document.createElement('img');
+    hero.className = 'hotel-card-hero';
+    hero.src = `assets/${heroFile}`;
+    hero.alt = `${hotel.name} photo`;
+    hero.loading = 'lazy';
+
+    const nameEl = document.createElement('h2');
+    nameEl.textContent = hotel.name;
+
+    const address = document.createElement('p');
+    address.className = 'hotel-card-address';
+    address.textContent = hotel.address;
+
+    if (hotel.factsLine) {
+      const facts = document.createElement('p');
+      facts.className = 'hotel-card-facts';
+      facts.textContent = hotel.factsLine;
+      cardEl.append(hero, nameEl, address, facts);
+    } else {
+      cardEl.append(hero, nameEl, address);
+    }
+
+    const sectionTitle = document.createElement('h3');
+    sectionTitle.textContent = 'Room types — click to walk inside';
+    cardEl.appendChild(sectionTitle);
+
+    const roomTypes = hotel.roomTypes.map((key) => rooms.find((r) => r.key === key));
+    const list = document.createElement('div');
+    list.className = 'hotel-room-list';
+    for (const room of roomTypes) list.appendChild(roomRow(hotel, room));
+    cardEl.appendChild(list);
+
+    // Booking widget placeholder (next prompt).
+    const booking = document.createElement('div');
+    booking.className = 'hotel-card-placeholder';
+    booking.textContent = 'Your stay — booking preview (coming soon)';
+    cardEl.appendChild(booking);
+
+    // Hotel note from notes/data.md.
+    if (hotel.note) {
+      const note = document.createElement('p');
+      note.className = 'hotel-card-note';
+      note.textContent = hotel.note;
+      cardEl.appendChild(note);
+    }
+
+    // Compare floor plans (hotels with 2+ room types; built later).
+    if (hotel.roomTypes.length >= 2) {
+      const compare = document.createElement('button');
+      compare.type = 'button';
+      compare.className = 'hotel-card-compare';
+      compare.textContent = '🗺 Compare all floor plans at the same scale';
+      compare.addEventListener('click', () => {
+        // Placeholder — the compare view is built in a later step.
+      });
+      cardEl.appendChild(compare);
+    }
+
+    if (hotel.accessibilityNote) {
+      const a11y = document.createElement('p');
+      a11y.className = 'hotel-card-note';
+      a11y.textContent = hotel.accessibilityNote;
+      cardEl.appendChild(a11y);
+    }
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'hotel-card-close';
+    closeBtn.setAttribute('aria-label', 'Close hotel card');
+    closeBtn.textContent = '✕';
+    closeBtn.addEventListener('click', close);
+    cardEl.appendChild(closeBtn);
+
+    document.body.appendChild(cardEl);
+  }
+
+  function close() {
+    if (cardEl) {
+      cardEl.remove();
+      cardEl = null;
+    }
+    currentHotel = null;
+  }
+
+  return { open, close, get currentHotel() { return currentHotel; } };
+}

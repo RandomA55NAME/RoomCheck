@@ -7,9 +7,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './ui/dayNight.js'; // self-initializes: buttons + N key
-import { isDayMode } from './ui/dayNight.js';
 import { createGlobeStage } from './globe.js';
 import { createKLStage } from './city/kl.js';
+import { createPenangStage } from './city/penang.js';
+import { createHotelCard } from './ui/hotelCard.js';
 import { places } from './data/places.js';
 import './style.css';
 
@@ -49,7 +50,7 @@ export function toast(text, ms = 3200) {
 const STAGE_NOTES = {
   globe: 'World map: Natural Earth',
   city: 'Stylised neighbourhood · positions approximate',
-  penangPlaceholder: 'Stylised neighbourhood · positions approximate',
+  penang: 'Stylised neighbourhood · positions approximate',
   room: 'Layout estimated from listing photos + listed size · not an official floor plan',
 };
 
@@ -153,13 +154,34 @@ function makePlaceholderStage(name, bg, camY) {
   };
 }
 
+const hotelCard = createHotelCard({
+  onSelectRoom: (hotel, room) => {
+    state.hotel = hotel;
+    state.room = room;
+    hotelCard.close();
+    goToStage('room');
+    toast(`${hotel.shortName} · ${room.name} — 3D room coming in the next steps.`);
+  },
+});
+
+function selectHotel(hotel, cityStage) {
+  state.hotel = hotel;
+  state.room = null;
+  hotelCard.open(hotel);
+  setBreadcrumb(crumbsFor(currentStageKey));
+  if (cityStage && cityStage.flyToHotel) cityStage.flyToHotel(hotel.key);
+}
+
 const klStage = createKLStage({
   renderer,
   toast,
-  onSelectHotel: (hotel) => {
-    // The room stage comes later; the hotel card panel lands in the next step.
-    toast(`${hotel.name} — room types coming in the next step.`);
-  },
+  onSelectHotel: (hotel) => selectHotel(hotel, klStage),
+});
+
+const penangStage = createPenangStage({
+  renderer,
+  toast,
+  onSelectHotel: (hotel) => selectHotel(hotel, penangStage),
 });
 
 const stages = {
@@ -168,32 +190,37 @@ const stages = {
     toast,
     onArrive: (place) => {
       state.place = place;
+      state.hotel = null;
+      state.room = null;
       if (place.key === 'kl') {
         goToStage('city');
       } else {
-        goToStage('penangPlaceholder');
-        toast(`${place.name} — city view coming soon.`);
+        goToStage('penang');
       }
     },
   }),
   city: klStage,
-  penangPlaceholder: makePlaceholderStage('penang', 0x0f1524, 2),
+  penang: penangStage,
   room: makePlaceholderStage('room', 0x1a1410, 1.6),
 };
 
 let currentStage = null;
+let currentStageKey = null;
 
 // Where the user currently is: place/hotel/room get filled in as they go.
 const state = { place: null, hotel: null, room: null };
 
 function crumbsFor(key) {
   const entries = [{ label: '🌏 Earth', stage: 'globe' }];
-  const cityStageKey = state.place && state.place.key === 'kl' ? 'city' : 'penangPlaceholder';
+  const cityStageKey = state.place && state.place.key === 'kl' ? 'city' : 'penang';
   if (key !== 'globe' && state.place) {
     entries.push({ label: state.place.name, stage: cityStageKey });
   }
+  if (key !== 'globe' && state.hotel && key !== 'room') {
+    entries.push({ label: state.hotel.shortName, stage: cityStageKey });
+  }
   if (key === 'room') {
-    if (state.hotel) entries.push({ label: state.hotel.shortName, stage: 'room' });
+    if (state.hotel) entries.push({ label: state.hotel.shortName, stage: cityStageKey });
     if (state.room) entries.push({ label: state.room.name, stage: 'room' });
   }
   return entries;
@@ -203,8 +230,10 @@ async function goToStage(key) {
   const next = stages[key];
   if (!next || next === currentStage) return;
   await fadeOut();
+  hotelCard.close();
   if (currentStage) currentStage.leave();
   currentStage = next;
+  currentStageKey = key;
   // cityReady gates the fade-in for the KL city: the stage resolves it once
   // the gliding camera actually shows the city.
   const ready = next.cityReady ? next.cityReady() : Promise.resolve();

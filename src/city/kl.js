@@ -9,7 +9,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createTween, easeInOutCubic } from '../tween.js';
 import { cityMat } from './cityMaterial.js';
 import { hotels } from '../data/hotels.js';
-import { onDayNight } from '../ui/dayNight.js';
+import { onDayNight, isDayMode } from '../ui/dayNight.js';
 
 const KL_LAT0 = 3.1491;
 const KL_LON0 = 101.7142;
@@ -520,7 +520,7 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
 
   /* --------------------------------------------------------- day/night */
 
-  onDayNight((day) => {
+  function applyDayNight(day) {
     scene.background.copy(day ? DAY_BG : NIGHT_BG);
     scene.fog.color.copy(day ? DAY_BG : NIGHT_BG);
     hemi.intensity = day ? 0.9 : 0.25;
@@ -531,7 +531,8 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     // Twin Towers: soft silver-white body glow + brighter spires at night.
     for (const g of towerGlows) g.emissiveIntensity = day ? 0 : (g === towerGlows[0] ? 0.55 : 1.2);
     for (const entry of nightMats) entry.mat.color.set(day ? entry.day : entry.night);
-  });
+  }
+  onDayNight(applyDayNight);
 
   /* ------------------------------------------------------- hotel pins */
 
@@ -693,8 +694,12 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     controls,
     cityReady,
     enter() {
-      document.body.append(labelLayer, cityHint);
+      document.body.appendChild(labelLayer);
+      document.body.appendChild(cityHint);
       labelsVisible = true;
+      // Catch up with the current global mode (the hook may have fired while
+      // this stage was not mounted).
+      applyDayNight(isDayMode());
       playIntro();
     },
     leave() {
