@@ -349,3 +349,86 @@ body {
 .globe-label-line.hidden {
   display: none;
 }
+
+/* City stage — labels */
+.city-labels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+/* All city labels are white tooltips with dark text, with a small pointer
+   line hanging down to their anchor. */
+.city-label,
+.city-hotel-pin {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #14181e;
+  font-family: inherit;
+  text-align: left;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.city-label {
+  font-size: 11px;
+  pointer-events: none;
+  font-weight: 600;
+}
+
+.city-label .city-label-sub {
+  font-weight: 400;
+}
+
+.city-hotel-pin {
+  font-size: 11px;
+  border: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.city-hotel-pin .city-label-sub {
+  color: #57606a;
+}
+
+.city-hotel-pin:hover {
+  background: #ffffff;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+}
+
+.city-label-name {
+  font-weight: 600;
+}
+
+.city-label-sub {
+  font-size: 10px;
+  color: #57606a;
+}
+
+/* Pointer line from each tooltip down to its anchor point */
+.city-label::after,
+.city-hotel-pin::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+/* City hint pill, bottom left */
+.city-hint {
+  position: fixed;
+  bottom: 18px;
+  left: 20px;
+  top: auto;
+  transform: none;
+  pointer-events: none;
+}

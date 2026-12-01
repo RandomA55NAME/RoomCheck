@@ -7,7 +7,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './ui/dayNight.js'; // self-initializes: buttons + N key
+import { isDayMode } from './ui/dayNight.js';
 import { createGlobeStage } from './globe.js';
+import { createKLStage } from './city/kl.js';
 import { places } from './data/places.js';
 import './style.css';
 
@@ -47,6 +49,7 @@ export function toast(text, ms = 3200) {
 const STAGE_NOTES = {
   globe: 'World map: Natural Earth',
   city: 'Stylised neighbourhood · positions approximate',
+  penangPlaceholder: 'Stylised neighbourhood · positions approximate',
   room: 'Layout estimated from listing photos + listed size · not an official floor plan',
 };
 
@@ -150,18 +153,31 @@ function makePlaceholderStage(name, bg, camY) {
   };
 }
 
+const klStage = createKLStage({
+  renderer,
+  toast,
+  onSelectHotel: (hotel) => {
+    // The room stage comes later; the hotel card panel lands in the next step.
+    toast(`${hotel.name} — room types coming in the next step.`);
+  },
+});
+
 const stages = {
   globe: createGlobeStage({
     renderer,
     toast,
     onArrive: (place) => {
-      // The city stage is still a placeholder; the fly-in ends here for now.
       state.place = place;
-      goToStage('city');
-      toast(`${place.name} — city view coming in the next step.`);
+      if (place.key === 'kl') {
+        goToStage('city');
+      } else {
+        goToStage('penangPlaceholder');
+        toast(`${place.name} — city view coming soon.`);
+      }
     },
   }),
-  city: makePlaceholderStage('city', 0x11151d, 2),
+  city: klStage,
+  penangPlaceholder: makePlaceholderStage('penang', 0x0f1524, 2),
   room: makePlaceholderStage('room', 0x1a1410, 1.6),
 };
 
@@ -172,8 +188,9 @@ const state = { place: null, hotel: null, room: null };
 
 function crumbsFor(key) {
   const entries = [{ label: '🌏 Earth', stage: 'globe' }];
+  const cityStageKey = state.place && state.place.key === 'kl' ? 'city' : 'penangPlaceholder';
   if (key !== 'globe' && state.place) {
-    entries.push({ label: state.place.name, stage: 'city' });
+    entries.push({ label: state.place.name, stage: cityStageKey });
   }
   if (key === 'room') {
     if (state.hotel) entries.push({ label: state.hotel.shortName, stage: 'room' });
@@ -188,10 +205,14 @@ async function goToStage(key) {
   await fadeOut();
   if (currentStage) currentStage.leave();
   currentStage = next;
+  // cityReady gates the fade-in for the KL city: the stage resolves it once
+  // the gliding camera actually shows the city.
+  const ready = next.cityReady ? next.cityReady() : Promise.resolve();
   next.enter();
   badgeEl.textContent = STAGE_NOTES[key] || '';
   setBreadcrumb(crumbsFor(key));
   hintEl.style.display = 'none';
+  await ready;
   await fadeIn();
 }
 
@@ -210,7 +231,6 @@ renderer.setAnimationLoop(() => {
   lastT = now;
   if (currentStage) {
     currentStage.update(dt);
-    currentStage.controls.update();
     renderer.render(currentStage.scene, currentStage.camera);
   }
 });
