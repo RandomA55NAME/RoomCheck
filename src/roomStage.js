@@ -1,13 +1,19 @@
 // Room stage: builds the 3D room for the selected room type with first-person
 // walking (drag to look, WASD to move, collision + wall slide). The near
-// plane is 0.06 m per the anti-flicker rules. Currently JW Superior King has
-// its real layout; other room keys show the engine's test room.
+// plane is 0.06 m per the anti-flicker rules. Rooms with a builder in
+// BUILDERS get their real layout; any other room key shows the test room.
 
 import * as THREE from 'three';
 import { buildTestRoom } from './rooms/builders/test.js';
 import { buildJwKing } from './rooms/builders/jwKing.js';
+import { buildJwTwin } from './rooms/builders/jwTwin.js';
+import { buildJwStudio } from './rooms/builders/jwStudio.js';
+import { buildMea1br } from './rooms/builders/mea1br.js';
 import { createWalk, createWalkPad } from './rooms/walk.js';
 import { isDayMode, onDayNight } from './ui/dayNight.js';
+
+// Room key → builder. Rooms without a builder yet show the test room.
+const BUILDERS = { jwKing: buildJwKing, jwTwin: buildJwTwin, jwStudio: buildJwStudio, mea1br: buildMea1br };
 
 export function createRoomStage({ renderer, getRoomKey }) {
   const scene = new THREE.Scene();
@@ -56,6 +62,7 @@ export function createRoomStage({ renderer, getRoomKey }) {
 
   function buildRoom() {
     // Tear down any previous room.
+    if (walk) walk.detach();
     if (ctx) {
       scene.remove(ctx.group);
     }
@@ -64,7 +71,7 @@ export function createRoomStage({ renderer, getRoomKey }) {
     }
 
     const key = getRoomKey ? getRoomKey() : 'test';
-    ctx = key === 'jwKing' ? buildJwKing() : buildTestRoom();
+    ctx = (BUILDERS[key] || buildTestRoom)();
     scene.add(ctx.group);
 
     // Aim the sun through the room's window wall (z = L for these rooms).

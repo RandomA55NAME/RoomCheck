@@ -36,6 +36,7 @@ export function makeRoomContext(def) {
   const doors = []; // hinged doors that react to the player
   const sheers = []; // curtain meshes that can be hidden
   const lights = []; // day/night-reactive entries
+  const winLines = []; // [x0, z0, x1, z1] per window, for the minimap
 
   /* ------------------------------------------------------- materials --- */
 
@@ -280,6 +281,7 @@ export function makeRoomContext(def) {
 
   // Floor-to-ceiling window in a Z wall (runs along X) at z.
   function windowZ(z, from, to, { facing = 1 } = {}) {
+    winLines.push([from, z, to, z]);
     const width = to - from;
     const cx = (from + to) / 2;
 
@@ -313,6 +315,7 @@ export function makeRoomContext(def) {
 
   // Window in an X wall (runs along Z) at x.
   function windowX(x, from, to, { facing = 1 } = {}) {
+    winLines.push([x, from, x, to]);
     const width = to - from;
     const cz = (from + to) / 2;
 
@@ -490,6 +493,7 @@ export function makeRoomContext(def) {
     minimapItems,
     sheers,
     lights,
+    winLines,
     add,
     place,
     floor,
