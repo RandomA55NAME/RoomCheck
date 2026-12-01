@@ -72,3 +72,132 @@ body {
   backdrop-filter: blur(8px);
   pointer-events: none;
 }
+
+/* Stage-switch fade overlay */
+.fade {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+  z-index: 50;
+}
+
+/* Day/night switch */
+.daynight {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  gap: 6px;
+  z-index: 20;
+}
+
+.daynight button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.daynight button.active {
+  color: var(--text);
+  border-color: rgba(110, 168, 255, 0.6);
+  background: rgba(110, 168, 255, 0.18);
+}
+
+/* Stage source note badge, under the day/night switch */
+.badge {
+  position: fixed;
+  top: 52px;
+  right: 16px;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.4;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* Breadcrumb bar, top centre */
+.breadcrumb {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(8px);
+  z-index: 20;
+}
+
+.breadcrumb .crumb {
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  cursor: default;
+}
+
+.breadcrumb .crumb.clickable {
+  color: var(--text);
+  cursor: pointer;
+}
+
+.breadcrumb .crumb.clickable:hover {
+  background: rgba(110, 168, 255, 0.18);
+}
+
+.breadcrumb .crumb.current {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.breadcrumb .crumb + .crumb::before {
+  content: '›';
+  color: var(--text-dim);
+  margin-right: 6px;
+}
+
+/* Toast, top centre under the breadcrumb */
+.toast {
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  color: var(--text);
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  z-index: 30;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
