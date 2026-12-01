@@ -24,9 +24,8 @@ export function pgToXZ(lat, lon) {
 
 const GHOTEL = { x: 0, z: 80 }; // on the seafront, south of Gurney Drive
 
-function coastZ(x) {
-  return -120 + 0.28 * x;
-}
+const coastZ = (x) => -120 + 0.28 * x;
+const isLand = (x, z) => z > coastZ(x) + 40;
 
 const GURNEY_DRIVE_OFFSET = 45; // road sits this far south of the coast line
 
@@ -99,25 +98,33 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
     return mesh;
   }
 
-  // Sea: everything north of the coast line (z < coastZ).
+  // Sea: everything north of the coast line (z < coastZ(x)), built as a
+  // polygon whose south edge follows the coast. ShapeGeometry lives in the XY
+  // plane and rotateX(-PI/2) maps shape (x, y) to world (x, 0, -y), so every
+  // shape Y here is the NEGATED world z.
   {
     const far = 2600;
     const shape = new THREE.Shape();
-    shape.moveTo(-far, -far);
-    shape.lineTo(far, -far);
-    // North edge of the sea plane (far north).
-    shape.lineTo(far, coastZ(far));
-    // Follow the coast line east -> west along its south edge.
-    for (let x = far; x >= -far; x -= 100) {
-      shape.lineTo(x, coastZ(x));
+    // Coast edge (the sea's SOUTH boundary): world z = coastZ(x) -> shape y = -coastZ(x).
+    shape.moveTo(-far, -coastZ(-far));
+    for (let x = -far; x <= far; x += 100) {
+      shape.lineTo(x, -coastZ(x));
     }
-    shape.lineTo(-far, coastZ(-far));
-    shape.lineTo(-far, -far);
+    // Far-north edge: world z = -far -> shape y = +far.
+    shape.lineTo(far, far);
+    shape.lineTo(-far, far);
+    shape.lineTo(-far, -coastZ(-far));
     const seaGeo = new THREE.ShapeGeometry(shape, 1);
     seaGeo.rotateX(-Math.PI / 2);
     const sea = new THREE.Mesh(seaGeo, seaMat);
     sea.position.y = 0.1;
     scene.add(sea);
+    // Debug check: log the sea's world-z span (must be north of the coast).
+    seaGeo.computeBoundingBox();
+    console.log(
+      '[Penang] sea spans z', seaGeo.boundingBox.min.z.toFixed(0), 'to',
+      seaGeo.boundingBox.max.z.toFixed(0), '(coast z at x=0:', coastZ(0), ')'
+    );
   }
 
   // Sand strip between the road and the sea (on the sea side of the road).
@@ -174,6 +181,7 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
 
     let placed = 0;
     let attempts = 0;
+    let skippedSea = 0;
     while (placed < 300 && attempts < 8000) {
       attempts++;
       const x = (Math.random() - 0.5) * 3000;
@@ -181,8 +189,11 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
       const w = 20 + Math.random() * 26;
       const d = 20 + Math.random() * 26;
 
-      // LAND only: at least 30 m south of the coast line.
-      const southOfCoast = z > coastZ(x) + 30;
+      // LAND only (isLand); log how many candidates fell in the water.
+      if (!isLand(x, z)) {
+        skippedSea++;
+        continue;
+      }
       // Off the road/sand strip.
       const roadBand = coastZ(x) + GURNEY_DRIVE_OFFSET;
       const onRoad = Math.abs(z - roadBand) < 22 + Math.max(w, d) / 2;
@@ -192,7 +203,7 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
       const nearParagon = Math.hypot(x + 330, z - (coastZ(-330) + 100)) < 150;
       // Hills far to the south stay clear.
       const inHillZone = z > 1100 && Math.abs(x) < 900;
-      if (!southOfCoast || onRoad || nearHotel || nearPlaza || nearParagon || inHillZone) {
+      if (onRoad || nearHotel || nearPlaza || nearParagon || inHillZone) {
         continue;
       }
 
@@ -215,6 +226,7 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     scene.add(mesh);
+    console.log(`[Penang] condos placed: ${placed}, skipped (in sea): ${skippedSea}`);
   }
 
   /* ------------------------------------------------------------ malls */
@@ -263,21 +275,28 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
   /* ------------------------------------------------------------- hills */
 
   {
-    // Three gentle green hills far SOUTH on land, behind the city:
-    // lower and wider, not domes.
+    // Three low wide green mounds ~1.5–2 km SOUTH of the hotel (large +z),
+    // on land behind the city.
     const hillMat = new THREE.MeshStandardMaterial({ color: 0x5d7a52, roughness: 1 });
     nightMats.push({ mat: hillMat, day: 0x5d7a52, night: 0x1c2a20 });
+    let hillsPlaced = 0;
     for (const [hx, hz, hw, hh] of [
-      [-450, 1600, 900, 130],
-      [80, 1850, 1150, 170],
-      [600, 1600, 850, 120],
+      [-450, 1600, 900, 110],
+      [80, 1850, 1100, 150],
+      [600, 1600, 850, 100],
     ]) {
+      if (!isLand(hx, hz)) {
+        console.log(`[Penang] hill at (${hx}, ${hz}) skipped: not on land`);
+        continue;
+      }
       const hill = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), hillMat);
       hill.scale.set(hw / 2, hh, hw / 2.6);
       hill.position.set(hx, -hh * 0.32, hz);
       scene.add(hill);
+      hillsPlaced++;
     }
     addLabel(80, 200, 1850, 'Penang Hill');
+    console.log(`[Penang] hills placed: ${hillsPlaced}/3`);
   }
 
   /* --------------------------------------------------------- G Hotel */
@@ -431,13 +450,14 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
   const lookTarget = new THREE.Vector3();
 
   function playIntro() {
-    // From over the SEA (north), looking south at the hotel: sea in front,
-    // G Hotel mid-frame, city behind it, hills on the horizon.
-    lookTarget.set(GHOTEL.x, 55, GHOTEL.z + 20);
+    // From over the SEA (north of the hotel), looking south at the hotel:
+    // sea in front, G Hotel mid-frame, city behind it, hills on the horizon.
+    lookTarget.set(0, 40, 0); // the hotel middle
     controls.target.copy(lookTarget);
 
-    const endPos = new THREE.Vector3(GHOTEL.x - 40, 220, coastZ(GHOTEL.x) - 620);
-    const startPos = new THREE.Vector3(GHOTEL.x - 160, 850, coastZ(GHOTEL.x) - 2100);
+    // End position: over the sea north of the hotel.
+    const endPos = new THREE.Vector3(0, 220, -700);
+    const startPos = new THREE.Vector3(-140, 800, -2200);
 
     camera.position.copy(startPos);
     camera.lookAt(lookTarget);
@@ -527,11 +547,16 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
       const target = hoverables.find((h) => h.hotel.key === hotelKey);
       if (!target) return;
       const p = target.mesh.position;
+      // Look at the middle of the hotel tower.
       lookTarget.set(p.x, p.y, p.z);
+      // Offset the look-target east so the hotel sits LEFT of the card
+      // (the card covers the right side of the screen).
+      const cardShift = 55;
+      lookTarget.x += cardShift;
       controls.target.copy(lookTarget);
       const startPos = camera.position.clone();
-      // Approach from the sea side so the hotel front (pool, logo) shows.
-      const endPos = new THREE.Vector3(p.x, p.y + 60, p.z - 300);
+      // End ~250 m away (sea side) and ~120 m up from the hotel base.
+      const endPos = new THREE.Vector3(p.x - 20, p.y + 75, p.z - 250);
       const startQuat = camera.quaternion.clone();
       const dummy = new THREE.Object3D();
       let tween = null;
