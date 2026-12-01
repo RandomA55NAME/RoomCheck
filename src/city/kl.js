@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createTween, easeInOutCubic } from '../tween.js';
 import { cityMat } from './cityMaterial.js';
+import { flyToObject, flyCamera } from './flyTo.js';
 import { hotels } from '../data/hotels.js';
 import { onDayNight, isDayMode } from '../ui/dayNight.js';
 
@@ -399,6 +400,8 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
   /* ---------------------------------------------------------- hotels */
 
   const hotelPins = [];
+  const hotelObjects = {}; // hotel key -> 3D object, used to frame the camera
+  const hoverables = []; // hotel hit boxes for hover/click
 
   // JW Marriott: cream podium + tower with a green pyramid roof, facing
   // Bukit Bintang; the gold "The Starhill" block beside it.
@@ -433,6 +436,17 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     group.position.set(JW.x, 0, JW.z);
     group.rotation.y = bbAngle; // face Bukit Bintang
     scene.add(group);
+    hotelObjects.jw = group;
+
+    const jwHotel = hotels.find((h) => h.key === 'jw');
+    const hitBox = new THREE.Mesh(
+      new THREE.BoxGeometry(95, 150, 70),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitBox.position.set(JW.x, 60, JW.z);
+    hitBox.rotation.y = bbAngle;
+    scene.add(hitBox);
+    hoverables.push({ mesh: hitBox, parts: [tower, podium], hotel: jwHotel });
   }
 
   // Marriott Executive Apartments: slim bronze-glass rounded tower + gold crown.
@@ -475,6 +489,16 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     crown.rotation.y = Math.PI / 4;
     scene.add(tower, crown);
     meaCrown = crown;
+    hotelObjects.mea = tower;
+
+    const meaHotel = hotels.find((h) => h.key === 'mea');
+    const meaHit = new THREE.Mesh(
+      new THREE.BoxGeometry(50, 160, 40),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    meaHit.position.set(MEA.x, 70, MEA.z);
+    scene.add(meaHit);
+    hoverables.push({ mesh: meaHit, parts: [tower], hotel: meaHotel });
   }
 
   /* ------------------------------------------------------ street lights */
@@ -642,6 +666,7 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
 
     camera.position.copy(startPos);
     camera.lookAt(lookTarget);
+    introEnd = { pos: endPos.clone(), target: lookTarget.clone() };
 
     readyFired = false;
     introTween = createTween({
@@ -677,6 +702,57 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
   }
 
   let onCityReady = null;
+  let introEnd = null; // the overview camera pose at the end of the opening glide
+
+  /* ------------------------------------------------------------ API */
+
+  function cityReady() {
+    // Resolves once the intro glide has the city in view, so the stage
+    // manager can fade in over the city instead of empty sky.
+    return new Promise((resolve) => {
+      onCityReady = resolve;
+    });
+  }
+
+  /* ------------------------------------------------- hover/click hooks */
+
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let hovered = null;
+
+  function pickAt(clientX, clientY) {
+    pointer.x = (clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(
+      hoverables.map((h) => h.mesh),
+      false
+    );
+    if (hits.length) return hoverables.find((h) => h.mesh === hits[0].object);
+    return null;
+  }
+
+  function setHover(entry) {
+    if (hovered === entry) return;
+    hovered = entry;
+    for (const h of hoverables) {
+      for (const part of h.parts) {
+        if (!part.material.emissive) part.material.emissive = new THREE.Color();
+        part.material.emissive.set(h === entry ? 0xffc168 : 0x000000);
+        part.material.emissiveIntensity = h === entry ? 0.5 : 0;
+      }
+    }
+  }
+
+  const klCanvas = renderer.domElement;
+  const onMove = (e) => {
+    if (labelsVisible) setHover(pickAt(e.clientX, e.clientY));
+  };
+  const onClick = (e) => {
+    if (!labelsVisible) return;
+    const hit = pickAt(e.clientX, e.clientY);
+    if (hit && onSelectHotel) onSelectHotel(hit.hotel);
+  };
 
   /* ------------------------------------------------------------ API */
 
@@ -693,10 +769,26 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     camera,
     controls,
     cityReady,
+    hoverables,
+    // Click a hotel: frame it to the left of the hotel card.
+    flyToHotel(hotelKey) {
+      const obj = hotelObjects[hotelKey];
+      if (!obj) return;
+      if (introTween) introTween.cancel();
+      introTween = flyToObject({ camera, controls, object: obj });
+    },
+    // Click the city crumb while already in the city: glide back to the overview.
+    overview() {
+      if (!introEnd) return;
+      if (introTween) introTween.cancel();
+      introTween = flyCamera({ camera, controls, endPos: introEnd.pos, endTarget: introEnd.target, duration: 1.4 });
+    },
     enter() {
       document.body.appendChild(labelLayer);
       document.body.appendChild(cityHint);
       labelsVisible = true;
+      klCanvas.addEventListener('pointermove', onMove);
+      klCanvas.addEventListener('click', onClick);
       // Catch up with the current global mode (the hook may have fired while
       // this stage was not mounted).
       applyDayNight(isDayMode());
@@ -706,6 +798,9 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
       labelLayer.remove();
       cityHint.remove();
       labelsVisible = false;
+      klCanvas.removeEventListener('pointermove', onMove);
+      klCanvas.removeEventListener('click', onClick);
+      setHover(null);
       if (introTween) {
         introTween.cancel();
         introTween = null;
@@ -718,8 +813,10 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
       }
     },
     update(dt) {
-      if (introTween) introTween.update(dt);
-      else controls.update();
+      if (introTween) {
+        // Clear finished flights so OrbitControls takes over again.
+        if (introTween.update(dt)) introTween = null;
+      } else controls.update();
       syncLabels();
     },
     resize() {},

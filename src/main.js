@@ -84,8 +84,7 @@ function setBreadcrumb(entries) {
 
 /* --------------------------------------------------------- the fade --- */
 
-const FADE_S = 0.55;
-let fadePromise = null;
+const FADE_S = 0.55; // ~0.5 s out, ~0.5 s in
 
 function fadeOut() {
   return animateFade(1);
@@ -228,20 +227,40 @@ function crumbsFor(key) {
 
 async function goToStage(key) {
   const next = stages[key];
-  if (!next || next === currentStage) return;
-  await fadeOut();
+  if (!next) return;
+  if (next === currentStage) {
+    // Already here (e.g. clicked "Kuala Lumpur" while a hotel is open):
+    // close the card and glide back to the city overview — no fade.
+    if (state.hotel || state.room) {
+      hotelCard.close();
+      state.hotel = null;
+      state.room = null;
+      setBreadcrumb(crumbsFor(key));
+      if (next.overview) next.overview();
+    }
+    return;
+  }
+
+  // Start the fade-out AND prepare the next stage in parallel: enter() runs
+  // behind the dark cover, so the first frames render while still black and
+  // the fade-in can start as soon as the fade-out completes.
   hotelCard.close();
   if (currentStage) currentStage.leave();
   currentStage = next;
   currentStageKey = key;
-  // cityReady gates the fade-in for the KL city: the stage resolves it once
-  // the gliding camera actually shows the city.
+
+  // City stages resolve cityReady() a little into their intro glide — but the
+  // glide itself starts on enter(), so we race it against the fade-out.
   const ready = next.cityReady ? next.cityReady() : Promise.resolve();
   next.enter();
   badgeEl.textContent = STAGE_NOTES[key] || '';
   setBreadcrumb(crumbsFor(key));
   hintEl.style.display = 'none';
-  await ready;
+
+  const fadeDone = fadeOut();
+  // The intro glide keeps the camera moving while the screen is dark; the
+  // city is "in view" (ready) typically before the fade-out even finishes.
+  await Promise.all([fadeDone, ready]);
   await fadeIn();
 }
 

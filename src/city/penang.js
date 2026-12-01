@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createTween, easeInOutCubic } from '../tween.js';
+import { flyToObject, flyCamera } from './flyTo.js';
 import { cityMat } from './cityMaterial.js';
 import { hotels } from '../data/hotels.js';
 import { onDayNight, isDayMode } from '../ui/dayNight.js';
@@ -543,39 +544,17 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
     controls,
     cityReady,
     hoverables,
+    // Click a hotel: frame it to the left of the hotel card.
     flyToHotel(hotelKey) {
       const target = hoverables.find((h) => h.hotel.key === hotelKey);
       if (!target) return;
-      const p = target.mesh.position;
-      // Look at the middle of the hotel tower.
-      lookTarget.set(p.x, p.y, p.z);
-      // Offset the look-target east so the hotel sits LEFT of the card
-      // (the card covers the right side of the screen).
-      const cardShift = 55;
-      lookTarget.x += cardShift;
-      controls.target.copy(lookTarget);
-      const startPos = camera.position.clone();
-      // End ~250 m away (sea side) and ~120 m up from the hotel base.
-      const endPos = new THREE.Vector3(p.x - 20, p.y + 75, p.z - 250);
-      const startQuat = camera.quaternion.clone();
-      const dummy = new THREE.Object3D();
-      let tween = null;
-      tween = createTween({
-        duration: 1.6,
-        easing: easeInOutCubic,
-        onUpdate: (k) => {
-          camera.position.lerpVectors(startPos, endPos, k);
-          dummy.position.copy(camera.position);
-          dummy.lookAt(lookTarget);
-          camera.quaternion.slerpQuaternions(startQuat, dummy.quaternion, k);
-        },
-        onComplete: () => {
-          controls.enabled = true;
-          tween = null;
-        },
-      });
-      controls.enabled = false;
-      introTween = tween;
+      if (introTween) introTween.cancel();
+      introTween = flyToObject({ camera, controls, object: target.mesh });
+    },
+    // Click the city crumb while already in the city: glide back to the overview.
+    overview() {
+      if (introTween) introTween.cancel();
+      introTween = flyCamera({ camera, controls, endPos: new THREE.Vector3(0, 220, -700), endTarget: new THREE.Vector3(0, 40, 0), duration: 1.4 });
     },
     enter() {
       document.body.append(labelLayer, cityHint);
@@ -605,8 +584,10 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
       }
     },
     update(dt) {
-      if (introTween) introTween.update(dt);
-      else controls.update();
+      if (introTween) {
+        // Clear finished flights so OrbitControls takes over again.
+        if (introTween.update(dt)) introTween = null;
+      } else controls.update();
       syncLabels();
     },
     resize() {},
