@@ -13,8 +13,11 @@ const RUN = 2.6;
 const TURN = 1.8; // rad/s (arrow keys)
 const BODY = 0.22; // body radius (m)
 
-export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 0.6, yaw: 0 } }) {
+export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 0.6, yaw: Math.PI } }) {
   const keys = new Set();
+  // "View as": eye height + body radius (standing adult by default).
+  let eye = EYE;
+  let body = BODY;
   let yaw = start.yaw;
   let pitch = 0;
   const pos = new THREE.Vector2(start.x, start.z);
@@ -22,7 +25,7 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
   let hasGoal = false;
 
   camera.rotation.order = 'YXZ';
-  camera.position.set(pos.x, EYE, pos.y);
+  camera.position.set(pos.x, eye, pos.y);
   camera.rotation.set(0, yaw, 0);
 
   let dragging = false;
@@ -85,14 +88,14 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
 
   function collides(x, z) {
     // Room bounds.
-    if (x < BODY || x > W - BODY || z < BODY || z > L - BODY) return true;
+    if (x < body || x > W - body || z < body || z > L - body) return true;
     // Obstacle rectangles (inflated by the body radius).
     for (const o of obstacles) {
       if (
-        x > o.x0 - BODY &&
-        x < o.x1 + BODY &&
-        z > o.z0 - BODY &&
-        z < o.z1 + BODY
+        x > o.x0 - body &&
+        x < o.x1 + body &&
+        z > o.z0 - body &&
+        z < o.z1 + body
       ) {
         return true;
       }
@@ -164,8 +167,23 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
     if (dx !== 0 && !collides(pos.x + dx, pos.y)) pos.x += dx;
     if (dz !== 0 && !collides(pos.x, pos.y + dz)) pos.y += dz;
 
-    camera.position.set(pos.x, EYE, pos.y);
+    camera.position.set(pos.x, eye, pos.y);
     camera.rotation.set(pitch, yaw, 0);
+  }
+
+  // Jump to a spot and face a direction (used by "Go to window").
+  function setPose(x, z, newYaw, newPitch = 0) {
+    pos.set(x, z);
+    goal.set(x, z);
+    hasGoal = false;
+    yaw = newYaw;
+    pitch = newPitch;
+  }
+
+  // Switch viewer: { eye: metres, r: body radius }.
+  function setViewer({ eye: e = EYE, r = BODY } = {}) {
+    eye = e;
+    body = r;
   }
 
   function reset() {
@@ -199,6 +217,10 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
     get yaw() { return yaw; },
     update,
     reset,
+    setPose,
+    setViewer,
+    collides,
+    get pitch() { return pitch; },
     attach,
     detach,
     setFloor,

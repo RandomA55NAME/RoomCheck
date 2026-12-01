@@ -202,7 +202,20 @@ const stages = {
   }),
   city: klStage,
   penang: penangStage,
-  room: createRoomStage({ renderer, getRoomKey: () => state.room?.key }),
+  room: createRoomStage({
+    renderer,
+    toast,
+    getRoomKey: () => state.room?.key,
+    getHotel: () => state.hotel,
+    getRoom: () => state.room,
+    // "Compare other rooms here": switch room type without leaving the room stage.
+    onSwitchRoom: (room) => {
+      state.room = room;
+      setBreadcrumb(crumbsFor('room'));
+      stages.room.enter();
+      toast(`${state.hotel.shortName} · ${room.name}`);
+    },
+  }),
 };
 
 let currentStage = null;

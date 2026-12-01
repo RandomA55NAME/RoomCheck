@@ -1,7 +1,9 @@
 // Room stage: builds the 3D room for the selected room type with first-person
-// walking (drag to look, WASD to move, collision + wall slide). The near
-// plane is 0.06 m per the anti-flicker rules. Rooms with a builder in
-// BUILDERS get their real layout; any other room key shows the test room.
+// walking (drag to look, WASD to move, collision + wall slide), the window
+// view (equirectangular photo as background + reflections), day/night
+// lighting, the room panel and the minimap. Near plane 0.06 m per the
+// anti-flicker rules. Rooms with a builder in BUILDERS get their real layout;
+// any other room key shows the test room.
 
 import * as THREE from 'three';
 import { buildTestRoom } from './rooms/builders/test.js';
@@ -10,77 +12,152 @@ import { buildJwTwin } from './rooms/builders/jwTwin.js';
 import { buildJwStudio } from './rooms/builders/jwStudio.js';
 import { buildMea1br } from './rooms/builders/mea1br.js';
 import { createWalk, createWalkPad } from './rooms/walk.js';
+import { createMinimap } from './rooms/minimap.js';
+import { createRoomPanel } from './ui/roomPanel.js';
 import { isDayMode, onDayNight } from './ui/dayNight.js';
 
 // Room key → builder. Rooms without a builder yet show the test room.
 const BUILDERS = { jwKing: buildJwKing, jwTwin: buildJwTwin, jwStudio: buildJwStudio, mea1br: buildMea1br };
 
-export function createRoomStage({ renderer, getRoomKey }) {
+// Window views: equirectangular photos per view type (city / sea).
+const VIEW_FILES = {
+  city: { day: 'assets/view_day.jpg', night: 'assets/view_night.jpg' },
+  sea: { day: 'assets/view_sea_day.jpg', night: 'assets/view_sea_night.jpg' },
+};
+
+export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHotel, getRoom, onSwitchRoom }) {
   const scene = new THREE.Scene();
-  const DAY_BG = new THREE.Color(0x9fd4ff);
-  const NIGHT_BG = new THREE.Color(0x0a1226);
-  scene.background = DAY_BG.clone();
+  scene.background = new THREE.Color(0x9fd4ff); // until the view photo loads
 
-  // Camera: near plane 0.06 per the anti-flicker rules; rotation order YXZ
-  // is set by the walk module.
-  const camera = new THREE.PerspectiveCamera(
-    62,
-    window.innerWidth / window.innerHeight,
-    0.06,
-    60
-  );
+  const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.06, 300);
 
-  // Sun through the window + soft fill.
-  const sun = new THREE.DirectionalLight(0xfff2d8, 2.2);
-  sun.position.set(2, 6, 12);
+  /* ------------------------------------------------------ window view */
+
+  const loader = new THREE.TextureLoader();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const views = {}; // 'city-day' → { tex, env }
+  function getView(kind, mode) {
+    const k = `${kind}-${mode}`;
+    if (!views[k]) {
+      const entry = { tex: null, env: null };
+      views[k] = entry;
+      loader.load(VIEW_FILES[kind][mode], (t) => {
+        t.mapping = THREE.EquirectangularReflectionMapping;
+        t.colorSpace = THREE.SRGBColorSpace;
+        entry.tex = t;
+        entry.env = pmrem.fromEquirectangular(t).texture;
+        if (currentView === k) applyView();
+      });
+    }
+    return views[k];
+  }
+  let viewKind = 'city';
+  let currentView = '';
+  function applyView() {
+    const v = views[currentView];
+    if (!v || !v.tex) return;
+    scene.background = v.tex;
+    scene.environment = v.env;
+  }
+  // Preload both city views so day/night switches are instant.
+  getView('city', 'day');
+  getView('city', 'night');
+
+  /* ---------------------------------------------------------- lights */
+
+  // Sun through the window + soft sky fill. Night: sun off, lamps take over.
+  const sun = new THREE.DirectionalLight(0xfff2d8, 2.4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -8;
-  sun.shadow.camera.right = 8;
-  sun.shadow.camera.top = 8;
-  sun.shadow.camera.bottom = -8;
-  sun.shadow.camera.near = 0.5;
-  sun.shadow.camera.far = 25;
-  sun.shadow.bias = -0.0005;
-  scene.add(sun);
-
-  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0xb9b09a, 0.9);
+  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 0.5, far: 40 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.02;
+  scene.add(sun, sun.target);
+  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0xb9b09a, 0.6);
   scene.add(hemi);
 
   function applyDayNight(day) {
-    scene.background.copy(day ? DAY_BG : NIGHT_BG);
-    sun.intensity = day ? 2.2 : 0.12;
-    hemi.intensity = day ? 0.9 : 0.18;
+    currentView = `${viewKind}-${day ? 'day' : 'night'}`;
+    getView(viewKind, day ? 'day' : 'night');
+    applyView();
+    sun.intensity = day ? 2.4 : 0;
+    hemi.intensity = day ? 0.6 : 0.12;
+    scene.environmentIntensity = day ? 0.55 : 0.25;
+    if (ctx) ctx.materials.curtainMat.color.set(day ? 0xd8d2c4 : 0x8f8a80); // sheers slightly darker at night
   }
-  applyDayNight(isDayMode());
-  onDayNight(applyDayNight);
 
-  // Build the current room (rebuilt on enter so switching rooms works).
+  /* ---------------------------------------------------- room + UI */
+
   let ctx = null;
   let walk = null;
   let walkPad = null;
+  const minimap = createMinimap();
+  // Bottom-right HUD: walk pad next to the minimap.
+  const hud = document.createElement('div');
+  hud.className = 'room-hud';
+
+  function setSheers(open) {
+    for (const s of ctx.sheers) s.visible = !open;
+  }
+
+  // Nearest free spot in front of a window, facing it.
+  function goToWindow() {
+    if (!ctx || !ctx.winLines.length) return;
+    let best = null;
+    for (const [x0, z0, x1, z1] of ctx.winLines) {
+      const alongX = z0 === z1;
+      const mid = alongX ? { x: (x0 + x1) / 2, z: z0 } : { x: x0, z: (z0 + z1) / 2 };
+      for (let z = 0.3; z < ctx.L; z += 0.1) {
+        for (let x = 0.3; x < ctx.W; x += 0.1) {
+          const dWin = alongX ? Math.abs(z - z0) : Math.abs(x - x0);
+          if (dWin > 1.3 || walk.collides(x, z)) continue;
+          const d = Math.hypot(x - mid.x, z - mid.z);
+          if (!best || d < best.d) best = { x, z, d, yaw: alongX ? (z0 > ctx.L / 2 ? Math.PI : 0) : (x0 > ctx.W / 2 ? -Math.PI / 2 : Math.PI / 2) };
+        }
+      }
+    }
+    if (!best) return toast("Can't reach a window from here.");
+    walk.setPose(best.x, best.z, best.yaw, -0.05);
+    setSheers(true);
+  }
+
+  const panel = createRoomPanel({
+    toast,
+    actions: {
+      door: () => walk.reset(),
+      window: goToWindow,
+      sheers: (open) => setSheers(open),
+      viewer: (v) => {
+        walk.setViewer(v);
+        if (walk.collides(walk.pos.x, walk.pos.y)) {
+          walk.reset();
+          toast('Moved you back to the door — the wheelchair needs more space here.');
+        }
+      },
+      switchRoom: (room) => onSwitchRoom && onSwitchRoom(room),
+    },
+  });
 
   function buildRoom() {
     // Tear down any previous room.
     if (walk) walk.detach();
-    if (ctx) {
-      scene.remove(ctx.group);
-    }
-    if (walkPad) {
-      walkPad.el.remove();
-    }
+    if (ctx) scene.remove(ctx.group);
+    if (walkPad) walkPad.el.remove();
 
     const key = getRoomKey ? getRoomKey() : 'test';
     ctx = (BUILDERS[key] || buildTestRoom)();
     scene.add(ctx.group);
 
-    // Aim the sun through the room's window wall (z = L for these rooms).
-    sun.position.set(ctx.W / 2 + 1, 6, ctx.L + 6);
-    sun.target.position.set(ctx.W / 2, 0.5, ctx.L / 2);
-    sun.target.updateMatrixWorld();
-    scene.add(sun.target);
+    const room = getRoom && getRoom();
+    viewKind = room?.windowView === 'sea' ? 'sea' : 'city';
 
-    // Walking: camera, collision obstacles, room bounds, start position.
+    // Aim the sun through the window side.
+    const sideWindow = ctx.winLines.length && ctx.winLines[0][1] !== ctx.winLines[0][3];
+    if (sideWindow) sun.position.set(ctx.W + 10, 9, ctx.L * 0.65);
+    else sun.position.set(ctx.W / 2 + 2, 9, ctx.L + 10);
+    sun.target.position.set(ctx.W / 2, 0, ctx.L / 2);
+    applyDayNight(isDayMode());
+
     walk = createWalk({
       camera,
       dom: renderer.domElement,
@@ -89,36 +166,41 @@ export function createRoomStage({ renderer, getRoomKey }) {
       L: ctx.L,
       start: ctx.start || { x: ctx.W / 2, z: 0.6, yaw: Math.PI }, // yaw π = facing +z, into the room
     });
-    // The floor for double-click walk-to: the first mesh in the group is the
-    // floor plane built by ctx.floor().
+    walk.setViewer(panel.viewer);
     walk.setFloor(ctx.group.children.find((c) => c.isMesh && c.geometry?.type === 'PlaneGeometry'));
-
-    walkPad = createWalkPad({
-      onReset: () => walk.reset(),
-    });
-    document.body.appendChild(walkPad.el);
     walk.attach();
+
+    walkPad = createWalkPad({ onReset: () => walk.reset() });
+    hud.replaceChildren(walkPad.el, minimap.el);
+    document.body.appendChild(hud);
+
+    const hotel = getHotel && getHotel();
+    if (hotel && room) panel.show(hotel, room, ctx);
   }
+
+  onDayNight(applyDayNight);
 
   return {
     scene,
     camera,
     controls: { enabled: true, update() {} }, // walk replaces OrbitControls
     get ctx() { return ctx; },
+    get walk() { return walk; },
+    goToWindow,
     enter() {
       buildRoom();
     },
     leave() {
       if (walk) walk.detach();
-      if (walkPad) walkPad.el.remove();
+      hud.remove();
+      panel.hide();
     },
     update(dt) {
-      // Cap the frame time so walking speed stays steady on slow computers.
-      const capped = Math.min(dt, 0.1);
+      const capped = Math.min(dt, 0.1); // steady walking speed on slow computers
       if (walk) walk.update(capped);
-      if (ctx) {
-        // Doors react to the player position.
+      if (ctx && walk) {
         ctx.updateDoors({ x: walk.playerPos.x, z: walk.playerPos.z }, capped);
+        minimap.draw(ctx, { x: walk.playerPos.x, z: walk.playerPos.z, yaw: walk.yaw });
       }
     },
     resize() {},
