@@ -8,7 +8,7 @@ Spin a 3D Earth, fly into Kuala Lumpur or Penang, click a hotel, pick a room typ
 
 ## Who it's for
 
-Travellers who've booked a hotel room that looked big in the photos but turned out tiny — so they can check the real size and layout before booking.
+Families booking hotels from photos alone — like my mum, who needs to know a room is really big enough and that my great-grandmother, who has a disability, can move around it before she books.
 
 ## Tech
 
