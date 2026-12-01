@@ -1,54 +1,214 @@
-// RoomCheck entry point.
-// Today: boots three.js and renders a spinning test cube so the setup works.
-// Later: globe → city → hotel → room flow wired together from here.
+// RoomCheck entry point: the stage manager.
+// Three stages — globe, city, room — each with its own scene + camera,
+// sharing one WebGLRenderer. A black fade covers stage switches, a breadcrumb
+// bar allows jumping back, a toast shows short tips, and a badge top-right
+// carries a per-stage source note. Placeholders stand in for each stage.
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import './ui/dayNight.js'; // self-initializes: buttons + N key
 import './style.css';
 
-const canvas = document.getElementById('scene');
+/* ---------------------------------------------------------- renderer --- */
 
+const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0e1014);
+/* -------------------------------------------------------------- HUD --- */
 
-const camera = new THREE.PerspectiveCamera(
-  50,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  100
-);
-camera.position.set(3, 2.5, 3);
+const fadeEl = document.createElement('div');
+fadeEl.className = 'fade';
+document.body.appendChild(fadeEl);
 
-const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true;
+const toastEl = document.createElement('div');
+toastEl.className = 'toast';
+toastEl.setAttribute('role', 'status');
+document.body.appendChild(toastEl);
 
-const light = new THREE.DirectionalLight(0xffffff, 2);
-light.position.set(3, 4, 2);
-scene.add(light, new THREE.AmbientLight(0x6ea8ff, 0.6));
+const badgeEl = document.createElement('div');
+badgeEl.className = 'badge';
+document.body.appendChild(badgeEl);
 
-// Spinning test cube — will be replaced by the globe.
-const cube = new THREE.Mesh(
-  new THREE.BoxGeometry(1, 1, 1),
-  new THREE.MeshStandardMaterial({ color: 0x6ea8ff, roughness: 0.4 })
-);
-scene.add(cube);
+let toastTimer = null;
+export function toast(text, ms = 3200) {
+  toastEl.textContent = text;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), ms);
+}
 
-const hint = document.getElementById('hint');
-hint.textContent = 'RoomCheck runs — drag to orbit, scroll to zoom.';
+const STAGE_NOTES = {
+  globe: 'World map: Natural Earth',
+  city: 'Stylised neighbourhood · positions approximate',
+  room: 'Layout estimated from listing photos + listed size · not an official floor plan',
+};
+
+/* -------------------------------------------------------- breadcrumb --- */
+
+const crumbs = [
+  { label: '🌏 Earth', stage: 'globe' },
+  { label: 'Kuala Lumpur', stage: 'city' }, // placeholder until stages are real
+  { label: 'JW Marriott KL', stage: 'room' },
+  { label: 'Superior King', stage: 'room' },
+];
+
+const crumbEls = [];
+
+function buildBreadcrumb() {
+  const bar = document.createElement('nav');
+  bar.className = 'breadcrumb';
+  crumbs.forEach((crumb, i) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'crumb';
+    el.textContent = crumb.label;
+    el.addEventListener('click', () => {
+      if (i < crumbs.length - 1) goToStage(crumb.stage);
+    });
+    bar.appendChild(el);
+    crumbEls.push(el);
+  });
+  document.body.appendChild(bar);
+}
+
+// Placeholder: real crumbs come from the stage state; for now show all of them.
+function syncBreadcrumb() {
+  crumbEls.forEach((el, i) => {
+    const isLast = i === crumbEls.length - 1;
+    el.classList.toggle('current', isLast);
+    el.classList.toggle('clickable', !isLast);
+    el.disabled = isLast;
+  });
+}
+
+/* --------------------------------------------------------- the fade --- */
+
+const FADE_S = 0.55;
+let fadePromise = null;
+
+function fadeOut() {
+  return animateFade(1);
+}
+
+function fadeIn() {
+  return animateFade(0);
+}
+
+function animateFade(target) {
+  const start = parseFloat(fadeEl.dataset.opacity || '0');
+  return new Promise((resolve) => {
+    const from = start;
+    const t0 = performance.now();
+    fadeEl.dataset.animating = '1';
+    function step(now) {
+      const k = Math.min((now - t0) / (FADE_S * 1000), 1);
+      const v = from + (target - from) * k;
+      fadeEl.dataset.opacity = String(v);
+      fadeEl.style.opacity = v;
+      if (k < 1) requestAnimationFrame(step);
+      else resolve();
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+/* ---------------------------------------------------------- stages ---- */
+
+function makePlaceholderStage(name, bg, camY) {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(bg);
+  const camera = new THREE.PerspectiveCamera(
+    50,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    5000
+  );
+  camera.position.set(0, camY, 6);
+
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+
+  const label = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 2, 2),
+    new THREE.MeshStandardMaterial({ color: 0x6ea8ff, roughness: 0.5 })
+  );
+  scene.add(label);
+
+  const light = new THREE.DirectionalLight(0xffffff, 2);
+  light.position.set(3, 5, 2);
+  scene.add(light, new THREE.AmbientLight(0x404a66, 1));
+
+  return {
+    name,
+    scene,
+    camera,
+    controls,
+    update(dt) {
+      label.rotation.y += dt * 0.6;
+      label.material.color.setHSL((performance.now() * 0.00005) % 1, 0.5, 0.55);
+    },
+    enter() {},
+    leave() {},
+    resize() {},
+  };
+}
+
+const stages = {
+  globe: makePlaceholderStage('globe', 0x0e1014, 3),
+  city: makePlaceholderStage('city', 0x11151d, 2),
+  room: makePlaceholderStage('room', 0x1a1410, 1.6),
+};
+
+let currentStage = null;
+
+async function goToStage(key) {
+  const next = stages[key];
+  if (!next || next === currentStage) return;
+  await fadeOut();
+  if (currentStage) currentStage.leave();
+  currentStage = next;
+  next.enter();
+  badgeEl.textContent = STAGE_NOTES[key] || '';
+  syncBreadcrumb();
+  hintEl.style.display = 'none';
+  await fadeIn();
+}
+
+/* ------------------------------------------------------------ boot ---- */
+
+const hintEl = document.getElementById('hint');
+hintEl.textContent = 'RoomCheck — click the breadcrumb to switch stages.';
+
+buildBreadcrumb();
+hintEl.style.display = 'none';
+goToStage('globe');
+
+let lastT = performance.now();
+renderer.setAnimationLoop(() => {
+  const now = performance.now();
+  const dt = Math.min((now - lastT) / 1000, 0.1);
+  lastT = now;
+  if (currentStage) {
+    currentStage.update(dt);
+    currentStage.controls.update();
+    renderer.render(currentStage.scene, currentStage.camera);
+  }
+});
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  for (const key of Object.keys(stages)) {
+    const stage = stages[key];
+    stage.camera.aspect = window.innerWidth / window.innerHeight;
+    stage.camera.updateProjectionMatrix();
+    stage.resize();
+  }
 });
 
-renderer.setAnimationLoop(() => {
-  cube.rotation.y += 0.01;
-  cube.rotation.x += 0.004;
-  controls.update();
-  renderer.render(scene, camera);
-});
+// Easy access from the devtools console while testing.
+window.__roomcheck = { goToStage, toast, stages };
