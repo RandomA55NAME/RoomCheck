@@ -99,11 +99,7 @@ export function cityMat(color, options = {}) {
           wallUv = vec2(dot(vWorldPos, hAxis), vWorldPos.y);
         }
 
-        // Fade the window pattern out with distance so far buildings read as
-        // clean masses instead of pixel noise (gone by ~900 m).
-        float winFade = 1.0 - smoothstep(600.0, 900.0, vViewDist);
-
-        if (upFace < 0.7 && vWorldPos.y > 5.0 && winFade > 0.001) {
+        if (upFace < 0.7 && vWorldPos.y > 5.0) {
           vec2 cell = floor(wallUv * uWinScale);
           vec2 inCell = fract(wallUv * uWinScale);
 
@@ -114,21 +110,40 @@ export function cityMat(color, options = {}) {
           // Sharpen with fwidth so the edge stays crisp at any distance.
           vec2 aa = fwidth(inCell) * 1.5 + 1e-4;
           vec2 s = smoothstep(-aa, aa, d);
-          float inWindow = (1.0 - max(s.x, s.y)) * winFade;
+          float inWindow = 1.0 - max(s.x, s.y);
+
+          // Per-cell lit pick: about 40% of windows glow, stable across frames.
+          float lit = step(rcHash(cell), 0.4);
 
           if (inWindow > 0.001) {
-            // Glass: slightly darker blue-grey than the wall.
+            // ---- Day: glass slightly darker blue-grey than the wall. ----
+            // Only the DAYTIME pattern fades with distance; night lights don't.
+            float dayFade = 1.0 - smoothstep(900.0, 1200.0, vViewDist);
+            vec3 dayGlass = diffuseColor.rgb * vec3(0.58, 0.66, 0.80);
+            diffuseColor.rgb = mix(diffuseColor.rgb, dayGlass, inWindow * dayFade * (1.0 - uNight));
+
+            // ---- Night: walls go dark, lit windows glow warm yellow. ----
+            // Unlit glass is dark blue-grey; the wall between windows also
+            // darkens so no cream shows at night.
+            vec3 darkWall = diffuseColor.rgb * 0.12;
+            vec3 darkGlass = vec3(0.05, 0.08, 0.12);
             diffuseColor.rgb = mix(
               diffuseColor.rgb,
-              diffuseColor.rgb * vec3(0.62, 0.70, 0.82),
-              inWindow
+              mix(darkWall, darkGlass, inWindow),
+              uNight
             );
 
-            // Night: about half the windows glow warm yellow (stable per cell).
-            float lit = step(rcHash(cell), 0.5);
-            float glow = uNight * lit * inWindow;
-            totalEmissiveRadiance += vec3(1.0, 0.75, 0.38) * glow * 1.6;
+            // Lit windows: warm yellow (#ffcf7a) emissive, NO distance fade
+            // so far buildings still show small yellow dots of light.
+            vec3 litColor = vec3(1.0, 0.81, 0.478);
+            totalEmissiveRadiance += litColor * (uNight * lit * inWindow * 1.7);
+          } else {
+            // Wall between windows: dark at night, not cream.
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.12, uNight);
           }
+        } else {
+          // Roofs and low walls also darken at night.
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.12, uNight);
         }
         `
       );

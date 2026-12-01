@@ -288,11 +288,15 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     // setbacks, thin spires, skybridge at ~170 m, softly glowing at night.
     const T = landmarksPos.towers;
     const towerMat = cityMat(0xcfd7de, { win: 1, roughness: 0.35, metalness: 0.5 });
+    // Soft silver-white emissive at night so the towers stand out.
+    towerMat.emissive = new THREE.Color(0x9fb6c8);
+    towerMat.emissiveIntensity = 0;
+    towerGlows.push(towerMat);
     const glowMat = new THREE.MeshStandardMaterial({
       color: 0xb8c2cc,
       roughness: 0.5,
       metalness: 0.6,
-      emissive: 0x7080a0,
+      emissive: 0xc7d4e8,
       emissiveIntensity: 0,
     });
     towerGlows.push(glowMat);
@@ -524,7 +528,8 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     sun.color.set(day ? 0xfff2d8 : 0x8fa8ff);
     for (const b of streetLights) b.material.emissiveIntensity = day ? 0 : 2.2;
     meaCrown.material.emissiveIntensity = day ? 0 : 1.4;
-    for (const g of towerGlows) g.emissiveIntensity = day ? 0 : 0.9;
+    // Twin Towers: soft silver-white body glow + brighter spires at night.
+    for (const g of towerGlows) g.emissiveIntensity = day ? 0 : (g === towerGlows[0] ? 0.55 : 1.2);
     for (const entry of nightMats) entry.mat.color.set(day ? entry.day : entry.night);
   });
 
