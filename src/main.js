@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import './ui/dayNight.js'; // self-initializes: buttons + N key
+import { createGlobeStage } from './globe.js';
+import { places } from './data/places.js';
 import './style.css';
 
 /* ---------------------------------------------------------- renderer --- */
@@ -50,39 +52,29 @@ const STAGE_NOTES = {
 
 /* -------------------------------------------------------- breadcrumb --- */
 
-const crumbs = [
-  { label: '🌏 Earth', stage: 'globe' },
-  { label: 'Kuala Lumpur', stage: 'city' }, // placeholder until stages are real
-  { label: 'JW Marriott KL', stage: 'room' },
-  { label: 'Superior King', stage: 'room' },
-];
+// Crumbs reflect the real app state: "🌏 Earth" always, then the current city
+// once one is chosen. Hotel and room crumbs get appended by later stages.
+const crumbBar = document.createElement('nav');
+crumbBar.className = 'breadcrumb';
+document.body.appendChild(crumbBar);
 
-const crumbEls = [];
-
-function buildBreadcrumb() {
-  const bar = document.createElement('nav');
-  bar.className = 'breadcrumb';
-  crumbs.forEach((crumb, i) => {
+function setBreadcrumb(entries) {
+  // entries: [{ label, stage? }] — the last one is the current location.
+  crumbBar.replaceChildren();
+  entries.forEach((entry, i) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'crumb';
-    el.textContent = crumb.label;
-    el.addEventListener('click', () => {
-      if (i < crumbs.length - 1) goToStage(crumb.stage);
-    });
-    bar.appendChild(el);
-    crumbEls.push(el);
-  });
-  document.body.appendChild(bar);
-}
-
-// Placeholder: real crumbs come from the stage state; for now show all of them.
-function syncBreadcrumb() {
-  crumbEls.forEach((el, i) => {
-    const isLast = i === crumbEls.length - 1;
-    el.classList.toggle('current', isLast);
-    el.classList.toggle('clickable', !isLast);
-    el.disabled = isLast;
+    el.textContent = entry.label;
+    const isLast = i === entries.length - 1;
+    if (isLast || !entry.stage) {
+      el.disabled = isLast;
+      el.classList.toggle('current', isLast);
+    } else {
+      el.classList.add('clickable');
+      el.addEventListener('click', () => goToStage(entry.stage));
+    }
+    crumbBar.appendChild(el);
   });
 }
 
@@ -159,12 +151,36 @@ function makePlaceholderStage(name, bg, camY) {
 }
 
 const stages = {
-  globe: makePlaceholderStage('globe', 0x0e1014, 3),
+  globe: createGlobeStage({
+    renderer,
+    toast,
+    onArrive: (place) => {
+      // The city stage is still a placeholder; the fly-in ends here for now.
+      state.place = place;
+      goToStage('city');
+      toast(`${place.name} — city view coming in the next step.`);
+    },
+  }),
   city: makePlaceholderStage('city', 0x11151d, 2),
   room: makePlaceholderStage('room', 0x1a1410, 1.6),
 };
 
 let currentStage = null;
+
+// Where the user currently is: place/hotel/room get filled in as they go.
+const state = { place: null, hotel: null, room: null };
+
+function crumbsFor(key) {
+  const entries = [{ label: '🌏 Earth', stage: 'globe' }];
+  if (key !== 'globe' && state.place) {
+    entries.push({ label: state.place.name, stage: 'city' });
+  }
+  if (key === 'room') {
+    if (state.hotel) entries.push({ label: state.hotel.shortName, stage: 'room' });
+    if (state.room) entries.push({ label: state.room.name, stage: 'room' });
+  }
+  return entries;
+}
 
 async function goToStage(key) {
   const next = stages[key];
@@ -174,7 +190,7 @@ async function goToStage(key) {
   currentStage = next;
   next.enter();
   badgeEl.textContent = STAGE_NOTES[key] || '';
-  syncBreadcrumb();
+  setBreadcrumb(crumbsFor(key));
   hintEl.style.display = 'none';
   await fadeIn();
 }
@@ -184,7 +200,6 @@ async function goToStage(key) {
 const hintEl = document.getElementById('hint');
 hintEl.textContent = 'RoomCheck — click the breadcrumb to switch stages.';
 
-buildBreadcrumb();
 hintEl.style.display = 'none';
 goToStage('globe');
 

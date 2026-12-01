@@ -201,3 +201,151 @@ body {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* Globe stage — left panel */
+.globe-panel {
+  position: fixed;
+  top: 50%;
+  left: 24px;
+  transform: translateY(-50%);
+  width: 280px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  z-index: 15;
+}
+
+.globe-panel h1 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.globe-panel > p {
+  margin: 0 0 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.globe-search {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.globe-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.globe-search input::placeholder {
+  color: var(--text-dim);
+}
+
+.globe-search .go {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: none;
+  background: var(--accent);
+  color: #0e1014;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.globe-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.globe-quick button {
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.globe-quick button:hover {
+  border-color: rgba(110, 168, 255, 0.6);
+  background: rgba(110, 168, 255, 0.12);
+}
+
+.globe-instructions {
+  margin-top: 14px;
+}
+
+.globe-proto {
+  margin-top: 4px;
+  font-size: 11px;
+}
+
+/* Globe stage — pin labels */
+.globe-labels {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.globe-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(12, 14, 20, 0.78);
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
+}
+
+.globe-label.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.globe-label-name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.globe-label-sub {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+/* Thin connector line between a label and its pin */
+.globe-label-line {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border-left: 1px solid rgba(255, 200, 77, 0.55);
+  transform-origin: 0 0;
+}
+
+.globe-label-line.hidden {
+  display: none;
+}
