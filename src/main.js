@@ -10,6 +10,7 @@ import './ui/dayNight.js'; // self-initializes: buttons + N key
 import { createGlobeStage } from './globe.js';
 import { createKLStage } from './city/kl.js';
 import { createPenangStage } from './city/penang.js';
+import { createRoomStage } from './roomStage.js';
 import { createHotelCard } from './ui/hotelCard.js';
 import { places } from './data/places.js';
 import './style.css';
@@ -63,7 +64,7 @@ crumbBar.className = 'breadcrumb';
 document.body.appendChild(crumbBar);
 
 function setBreadcrumb(entries) {
-  // entries: [{ label, stage? }] — the last one is the current location.
+  // entries: [{ label, stage?, flyHotel? }] — the last one is the current location.
   crumbBar.replaceChildren();
   entries.forEach((entry, i) => {
     const el = document.createElement('button');
@@ -76,7 +77,7 @@ function setBreadcrumb(entries) {
       el.classList.toggle('current', isLast);
     } else {
       el.classList.add('clickable');
-      el.addEventListener('click', () => goToStage(entry.stage));
+      el.addEventListener('click', () => goToStage(entry.stage, { flyHotel: entry.flyHotel }));
     }
     crumbBar.appendChild(el);
   });
@@ -154,6 +155,7 @@ function makePlaceholderStage(name, bg, camY) {
 }
 
 const hotelCard = createHotelCard({
+  toast,
   onSelectRoom: (hotel, room) => {
     state.hotel = hotel;
     state.room = room;
@@ -200,7 +202,7 @@ const stages = {
   }),
   city: klStage,
   penang: penangStage,
-  room: makePlaceholderStage('room', 0x1a1410, 1.6),
+  room: createRoomStage({ renderer }),
 };
 
 let currentStage = null;
@@ -219,13 +221,13 @@ function crumbsFor(key) {
     entries.push({ label: state.hotel.shortName, stage: cityStageKey });
   }
   if (key === 'room') {
-    if (state.hotel) entries.push({ label: state.hotel.shortName, stage: cityStageKey });
+    if (state.hotel) entries.push({ label: state.hotel.shortName, stage: cityStageKey, flyHotel: true });
     if (state.room) entries.push({ label: state.room.name, stage: 'room' });
   }
   return entries;
 }
 
-async function goToStage(key) {
+async function goToStage(key, opts = {}) {
   const next = stages[key];
   if (!next) return;
   if (next === currentStage) {
@@ -240,6 +242,12 @@ async function goToStage(key) {
     }
     return;
   }
+
+  // Leaving the room stage via the hotel crumb: keep the hotel selected,
+  // reopen its card and fly straight to the building (skip the intro glide).
+  const hotelToReopen =
+    currentStageKey === 'room' && state.hotel && opts.flyHotel ? state.hotel : null;
+  if (key !== 'room') state.room = null;
 
   // Start the fade-out AND prepare the next stage in parallel: enter() runs
   // behind the dark cover, so the first frames render while still black and
@@ -262,6 +270,14 @@ async function goToStage(key) {
   // city is "in view" (ready) typically before the fade-out even finishes.
   await Promise.all([fadeDone, ready]);
   await fadeIn();
+
+  // Coming back from a room via the hotel crumb: skip the intro glide and
+  // frame the hotel with its card open.
+  if (hotelToReopen && next.flyToHotel) {
+    next.flyToHotel(hotelToReopen.key);
+    hotelCard.open(hotelToReopen);
+    setBreadcrumb(crumbsFor(key));
+  }
 }
 
 /* ------------------------------------------------------------ boot ---- */

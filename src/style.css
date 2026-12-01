@@ -545,14 +545,131 @@ body {
   font-weight: 600;
 }
 
-.hotel-card-placeholder {
-  margin-top: 10px;
-  padding: 10px;
-  border: 1px dashed var(--panel-border);
-  border-radius: 10px;
+/* Amber "max N" state when guests exceed the room's max */
+.hotel-room-badge.over {
+  background: rgba(255, 178, 86, 0.14);
+  border-color: rgba(255, 178, 86, 0.45);
+  color: #e8c58c;
+}
+
+/* Booking widget */
+.booking-widget {
+  margin-top: 12px;
+}
+
+.stay-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.stay-label {
   font-size: 11px;
   color: var(--text-dim);
+}
+
+.stay-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stay-stepper button {
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.stay-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.stay-num {
+  min-width: 18px;
   text-align: center;
+  font-size: 12px;
+}
+
+.stay-row input[type='date'],
+.stay-row input[type='time'] {
+  padding: 4px 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  color-scheme: dark;
+}
+
+.stay-preview {
+  display: block;
+  width: 100%;
+  margin: 4px 0 6px;
+  padding: 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.stay-preview:hover {
+  border-color: var(--accent);
+}
+
+.stay-summary {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.stay-summary.invalid {
+  color: #e8c58c;
+}
+
+.stay-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.stay-buttons button {
+  flex: 1;
+  padding: 9px 8px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stay-booking {
+  border: none;
+  background: var(--accent);
+  color: #0e1014;
+}
+
+.stay-official {
+  border: 1px solid var(--panel-border);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+}
+
+.stay-official:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .hotel-card-note {

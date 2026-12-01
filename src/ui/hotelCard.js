@@ -1,15 +1,16 @@
 // Shared right-hand hotel card, used by both city stages. Shows the hero
 // photo, name, address, facts line, room type rows (click → enter room),
-// the booking widget (placeholder) and the hotel's note from notes/data.md.
-// Hotels with 2+ room types also get the "compare floor plans" button
-// (placeholder — built later).
+// the booking widget, the hotel's note from notes/data.md, and (for hotels
+// with 2+ room types) the "compare floor plans" button (placeholder).
+// Room badges react to the shared stay state (guests vs the room's max).
 
-import { hotels } from '../data/hotels.js';
 import { rooms } from '../data/rooms.js';
+import { createBookingWidget, roomBadge, onStayChange } from './booking.js';
 
-export function createHotelCard({ onSelectRoom }) {
+export function createHotelCard({ onSelectRoom, toast }) {
   let cardEl = null;
   let currentHotel = null;
+  let unsubscribe = null;
 
   function roomRow(hotel, room) {
     const row = document.createElement('button');
@@ -30,11 +31,18 @@ export function createHotelCard({ onSelectRoom }) {
     info.append(name, meta);
     const badge = document.createElement('span');
     badge.className = 'hotel-room-badge';
-    badge.textContent = `fits ${Math.max(2, Math.min(room.maxGuests, 2))}`;
     row.append(thumb, info, badge);
     row.addEventListener('click', () => {
       if (onSelectRoom) onSelectRoom(hotel, room);
     });
+
+    function refreshBadge() {
+      const b = roomBadge(room);
+      badge.textContent = b.text;
+      badge.classList.toggle('over', !b.fits);
+    }
+    refreshBadge();
+    row._refreshBadge = refreshBadge;
     return row;
   }
 
@@ -84,14 +92,12 @@ export function createHotelCard({ onSelectRoom }) {
     const roomTypes = hotel.roomTypes.map((key) => rooms.find((r) => r.key === key));
     const list = document.createElement('div');
     list.className = 'hotel-room-list';
-    for (const room of roomTypes) list.appendChild(roomRow(hotel, room));
+    const rows = roomTypes.map((room) => roomRow(hotel, room));
+    for (const row of rows) list.appendChild(row);
     cardEl.appendChild(list);
 
-    // Booking widget placeholder (next prompt).
-    const booking = document.createElement('div');
-    booking.className = 'hotel-card-placeholder';
-    booking.textContent = 'Your stay — booking preview (coming soon)';
-    cardEl.appendChild(booking);
+    // Booking widget (shared stay state; badges above react to it).
+    cardEl.appendChild(createBookingWidget({ hotel, toast }));
 
     // Hotel note from notes/data.md.
     if (hotel.note) {
@@ -129,9 +135,19 @@ export function createHotelCard({ onSelectRoom }) {
     cardEl.appendChild(closeBtn);
 
     document.body.appendChild(cardEl);
+
+    // Re-badge all rows whenever the shared stay state changes.
+    unsubscribe = onStayChange(() => {
+      for (const row of rows) row._refreshBadge();
+    });
   }
 
   function close() {
+    if (unsubscribe) {
+      // Listeners live for the app's lifetime; nothing to truly unsubscribe
+      // with the current simple registry — just drop our reference.
+      unsubscribe = null;
+    }
     if (cardEl) {
       cardEl.remove();
       cardEl = null;
