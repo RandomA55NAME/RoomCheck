@@ -449,7 +449,8 @@ export function makeRoomContext(def) {
     if (axis === 'z') {
       // skin on a Z wall (runs along X), room side offset by facing.
       plane.position.set((from + to) / 2, cy, position + facing * 0.004);
-      if (facing > 0) plane.rotation.y = Math.PI;
+      // PlaneGeometry faces +z: turn it round when the room side is -z.
+      if (facing < 0) plane.rotation.y = Math.PI;
     } else {
       // skin on an X wall (runs along Z).
       plane.rotation.y = (Math.PI / 2) * facing;

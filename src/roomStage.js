@@ -38,13 +38,13 @@ export function createRoomStage({ renderer, getRoomKey }) {
   sun.shadow.bias = -0.0005;
   scene.add(sun);
 
-  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0xb9b09a, 0.55);
+  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0xb9b09a, 0.9);
   scene.add(hemi);
 
   function applyDayNight(day) {
     scene.background.copy(day ? DAY_BG : NIGHT_BG);
     sun.intensity = day ? 2.2 : 0.12;
-    hemi.intensity = day ? 0.55 : 0.14;
+    hemi.intensity = day ? 0.9 : 0.18;
   }
   applyDayNight(isDayMode());
   onDayNight(applyDayNight);
@@ -80,7 +80,7 @@ export function createRoomStage({ renderer, getRoomKey }) {
       obstacles: ctx.obstacles,
       W: ctx.W,
       L: ctx.L,
-      start: ctx.start || { x: ctx.W / 2, z: 0.6, yaw: 0 },
+      start: ctx.start || { x: ctx.W / 2, z: 0.6, yaw: Math.PI }, // yaw π = facing +z, into the room
     });
     // The floor for double-click walk-to: the first mesh in the group is the
     // floor plane built by ctx.floor().

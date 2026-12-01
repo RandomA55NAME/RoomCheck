@@ -59,7 +59,8 @@ function cyl(rTop, rBottom, h, mat, { seg = 20 } = {}) {
 
 function group(...children) {
   const g = new THREE.Group();
-  g.add(...children.filter(Boolean));
+  const kids = children.filter(Boolean);
+  if (kids.length) g.add(...kids); // add() with no arguments logs an error
   return g;
 }
 
