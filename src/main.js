@@ -161,7 +161,7 @@ const hotelCard = createHotelCard({
     state.room = room;
     hotelCard.close();
     goToStage('room');
-    toast(`${hotel.shortName} · ${room.name} — 3D room coming in the next steps.`);
+    toast(`${hotel.shortName} · ${room.name} — drag to look, WASD to walk.`);
   },
 });
 
@@ -202,7 +202,7 @@ const stages = {
   }),
   city: klStage,
   penang: penangStage,
-  room: createRoomStage({ renderer }),
+  room: createRoomStage({ renderer, getRoomKey: () => state.room?.key }),
 };
 
 let currentStage = null;

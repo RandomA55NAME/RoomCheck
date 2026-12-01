@@ -1,31 +1,38 @@
-// Room stage: shows the 3D room for the selected room type (currently the
-// engine's test room) with an orbit camera. The near plane is 0.06 m and
-// soft shadows are on, per the anti-flicker rules in notes/room-layouts.md.
+// Room stage: builds the 3D room for the selected room type with first-person
+// walking (drag to look, WASD to move, collision + wall slide). The near
+// plane is 0.06 m per the anti-flicker rules. Currently JW Superior King has
+// its real layout; other room keys show the engine's test room.
 
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { buildTestRoom } from './rooms/builders/test.js';
+import { buildJwKing } from './rooms/builders/jwKing.js';
+import { createWalk, createWalkPad } from './rooms/walk.js';
 import { isDayMode, onDayNight } from './ui/dayNight.js';
 
-export function createRoomStage({ renderer }) {
+export function createRoomStage({ renderer, getRoomKey }) {
   const scene = new THREE.Scene();
   const DAY_BG = new THREE.Color(0x9fd4ff);
   const NIGHT_BG = new THREE.Color(0x0a1226);
   scene.background = DAY_BG.clone();
 
-  // Build the room through the engine (test room for now).
-  const ctx = buildTestRoom();
-  scene.add(ctx.group);
+  // Camera: near plane 0.06 per the anti-flicker rules; rotation order YXZ
+  // is set by the walk module.
+  const camera = new THREE.PerspectiveCamera(
+    62,
+    window.innerWidth / window.innerHeight,
+    0.06,
+    60
+  );
 
   // Sun through the window + soft fill.
   const sun = new THREE.DirectionalLight(0xfff2d8, 2.2);
-  sun.position.set(2, 6, 12); // from beyond the window wall (z = L)
+  sun.position.set(2, 6, 12);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -6;
-  sun.shadow.camera.right = 6;
-  sun.shadow.camera.top = 6;
-  sun.shadow.camera.bottom = -6;
+  sun.shadow.camera.left = -8;
+  sun.shadow.camera.right = 8;
+  sun.shadow.camera.top = 8;
+  sun.shadow.camera.bottom = -8;
   sun.shadow.camera.near = 0.5;
   sun.shadow.camera.far = 25;
   sun.shadow.bias = -0.0005;
@@ -42,39 +49,70 @@ export function createRoomStage({ renderer }) {
   applyDayNight(isDayMode());
   onDayNight(applyDayNight);
 
-  // Camera: near plane 0.06 per the anti-flicker rules.
-  const camera = new THREE.PerspectiveCamera(
-    60,
-    window.innerWidth / window.innerHeight,
-    0.06,
-    60
-  );
-  const { W, L } = ctx;
-  camera.position.set(W / 2, 2.4, L + 3.5);
-  camera.lookAt(W / 2, 1, L / 2);
+  // Build the current room (rebuilt on enter so switching rooms works).
+  let ctx = null;
+  let walk = null;
+  let walkPad = null;
 
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(W / 2, 1, L / 2);
-  controls.enableDamping = true;
-  controls.minDistance = 0.8;
-  controls.maxDistance = 14;
+  function buildRoom() {
+    // Tear down any previous room.
+    if (ctx) {
+      scene.remove(ctx.group);
+    }
+    if (walkPad) {
+      walkPad.el.remove();
+    }
 
-  // A movable "player" position for the door proximity test (the walk mode
-  // replaces this later; for now it follows the camera target).
-  const playerPos = new THREE.Vector3(W / 2, 0, L / 2);
+    const key = getRoomKey ? getRoomKey() : 'test';
+    ctx = key === 'jwKing' ? buildJwKing() : buildTestRoom();
+    scene.add(ctx.group);
+
+    // Aim the sun through the room's window wall (z = L for these rooms).
+    sun.position.set(ctx.W / 2 + 1, 6, ctx.L + 6);
+    sun.target.position.set(ctx.W / 2, 0.5, ctx.L / 2);
+    sun.target.updateMatrixWorld();
+    scene.add(sun.target);
+
+    // Walking: camera, collision obstacles, room bounds, start position.
+    walk = createWalk({
+      camera,
+      dom: renderer.domElement,
+      obstacles: ctx.obstacles,
+      W: ctx.W,
+      L: ctx.L,
+      start: ctx.start || { x: ctx.W / 2, z: 0.6, yaw: 0 },
+    });
+    // The floor for double-click walk-to: the first mesh in the group is the
+    // floor plane built by ctx.floor().
+    walk.setFloor(ctx.group.children.find((c) => c.isMesh && c.geometry?.type === 'PlaneGeometry'));
+
+    walkPad = createWalkPad({
+      onReset: () => walk.reset(),
+    });
+    document.body.appendChild(walkPad.el);
+    walk.attach();
+  }
 
   return {
     scene,
     camera,
-    controls,
-    ctx,
-    enter() {},
-    leave() {},
+    controls: { enabled: true, update() {} }, // walk replaces OrbitControls
+    get ctx() { return ctx; },
+    enter() {
+      buildRoom();
+    },
+    leave() {
+      if (walk) walk.detach();
+      if (walkPad) walkPad.el.remove();
+    },
     update(dt) {
-      // Door swings react to the (camera-target) player position.
-      playerPos.copy(controls.target);
-      ctx.updateDoors(playerPos, dt);
-      controls.update();
+      // Cap the frame time so walking speed stays steady on slow computers.
+      const capped = Math.min(dt, 0.1);
+      if (walk) walk.update(capped);
+      if (ctx) {
+        // Doors react to the player position.
+        ctx.updateDoors({ x: walk.playerPos.x, z: walk.playerPos.z }, capped);
+      }
     },
     resize() {},
   };

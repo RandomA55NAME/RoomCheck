@@ -1,6 +1,255 @@
-// First-person walking: WASD / arrow keys + mouse look, gravity-free floor
-// clamp, head-bob optional, collision against room walls and furniture.
+// First-person walking for room stages. Camera at 1.60 m eye height, YXZ
+// rotation order. Drag anywhere to look (pitch clamped), WASD/arrow keys to
+// walk (Shift = run), arrow left/right turn. Collision: the body is a 0.22 m
+// circle tested against the room bounds and every obstacle rectangle, moving
+// X and Z separately so the player slides along walls. Double-clicking the
+// floor walks there smoothly. Frame time is capped at 0.1 s.
 
-export function initWalk(/* camera, domElement, roomBounds */) {
-  // TODO: pointer-lock look + keyboard movement inside the room.
+import * as THREE from 'three';
+
+const EYE = 1.6;
+const WALK = 1.3; // m/s
+const RUN = 2.6;
+const TURN = 1.8; // rad/s (arrow keys)
+const BODY = 0.22; // body radius (m)
+
+export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 0.6, yaw: 0 } }) {
+  const keys = new Set();
+  let yaw = start.yaw;
+  let pitch = 0;
+  const pos = new THREE.Vector2(start.x, start.z);
+  const goal = new THREE.Vector2(start.x, start.z); // double-click target
+  let hasGoal = false;
+
+  camera.rotation.order = 'YXZ';
+  camera.position.set(pos.x, EYE, pos.y);
+  camera.rotation.set(0, yaw, 0);
+
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+
+  const onStart = (e) => {
+    dragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    // Blurring focused inputs keeps the keys working for walking.
+    if (document.activeElement && document.activeElement !== document.body) {
+      document.activeElement.blur();
+    }
+  };
+  const onEnd = () => {
+    dragging = false;
+  };
+  const onMove = (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    yaw -= dx * 0.004;
+    pitch = THREE.MathUtils.clamp(pitch - dy * 0.004, -1.2, 1.2);
+    e.preventDefault();
+  };
+  const onDblClick = (e) => {
+    // Raycast the floor; walk there.
+    const rect = dom.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObject(floorMesh, false);
+    if (hits.length) {
+      goal.set(hits[0].point.x, hits[0].point.z);
+      hasGoal = true;
+    }
+  };
+
+  // The floor mesh is supplied later by the stage (it lives in the room group).
+  let floorMesh = null;
+  function setFloor(mesh) {
+    floorMesh = mesh;
+  }
+
+  const onKeyDown = (e) => {
+    // Don't hijack typing in inputs.
+    const t = e.target.tagName;
+    if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
+    keys.add(e.key.toLowerCase());
+  };
+  const onKeyUp = (e) => {
+    keys.delete(e.key.toLowerCase());
+  };
+
+  function collides(x, z) {
+    // Room bounds.
+    if (x < BODY || x > W - BODY || z < BODY || z > L - BODY) return true;
+    // Obstacle rectangles (inflated by the body radius).
+    for (const o of obstacles) {
+      if (
+        x > o.x0 - BODY &&
+        x < o.x1 + BODY &&
+        z > o.z0 - BODY &&
+        z < o.z1 + BODY
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // Virtual key state also fed by the on-screen pad.
+  const padKeys = { fwd: false, back: false, left: false, right: false };
+
+  function moveIntent(dt) {
+    const run = keys.has('shift');
+    const speed = (run ? RUN : WALK) * dt;
+    let dx = 0;
+    let dz = 0;
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+
+    const fwd = keys.has('w') || keys.has('arrowup') || padKeys.fwd;
+    const back = keys.has('s') || keys.has('arrowdown') || padKeys.back;
+    const strafeL = keys.has('a') || padKeys.left;
+    const strafeR = keys.has('d') || padKeys.right;
+
+    if (fwd) {
+      dx -= sin * speed;
+      dz -= cos * speed;
+    }
+    if (back) {
+      dx += sin * speed;
+      dz += cos * speed;
+    }
+    if (strafeL) {
+      dx -= cos * speed;
+      dz += sin * speed;
+    }
+    if (strafeR) {
+      dx += cos * speed;
+      dz -= sin * speed;
+    }
+
+    // Arrow left/right turn (only when not used for walking).
+    if (keys.has('arrowleft') && !padKeys.left) yaw += TURN * dt;
+    if (keys.has('arrowright') && !padKeys.right) yaw -= TURN * dt;
+
+    // Double-click goal walk-in.
+    if (hasGoal) {
+      const gdx = goal.x - pos.x;
+      const gdz = goal.y - pos.y;
+      const d = Math.hypot(gdx, gdz);
+      if (d < 0.08) {
+        hasGoal = false;
+      } else {
+        // Face the goal and glide toward it.
+        yaw = Math.atan2(-gdx, -gdz);
+        const step = Math.min(d, WALK * dt);
+        dx = (gdx / d) * step;
+        dz = (gdz / d) * step;
+      }
+    }
+
+    return { dx, dz };
+  }
+
+  function update(dt) {
+    // dt is already capped by the caller at 0.1 s.
+    const { dx, dz } = moveIntent(dt);
+
+    // Slide along walls: test each axis separately.
+    if (dx !== 0 && !collides(pos.x + dx, pos.y)) pos.x += dx;
+    if (dz !== 0 && !collides(pos.x, pos.y + dz)) pos.y += dz;
+
+    camera.position.set(pos.x, EYE, pos.y);
+    camera.rotation.set(pitch, yaw, 0);
+  }
+
+  function reset() {
+    pos.set(start.x, start.z);
+    goal.set(start.x, start.z);
+    hasGoal = false;
+    yaw = start.yaw;
+    pitch = 0;
+  }
+
+  function attach() {
+    dom.addEventListener('pointerdown', onStart);
+    window.addEventListener('pointerup', onEnd);
+    dom.addEventListener('pointermove', onMove);
+    dom.addEventListener('dblclick', onDblClick);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+  }
+
+  function detach() {
+    dom.removeEventListener('pointerdown', onStart);
+    window.removeEventListener('pointerup', onEnd);
+    dom.removeEventListener('pointermove', onMove);
+    dom.removeEventListener('dblclick', onDblClick);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+  }
+
+  return {
+    pos,
+    get yaw() { return yaw; },
+    update,
+    reset,
+    attach,
+    detach,
+    setFloor,
+    padKeys,
+    playerPos: { get x() { return pos.x; }, get z() { return pos.y; } },
+  };
+}
+
+// On-screen walk pad (▲ ▼ ↶ ↷), bottom right next to the minimap.
+export function createWalkPad({ onReset }) {
+  const pad = document.createElement('div');
+  pad.className = 'walk-pad';
+
+  const buttons = [
+    { icon: '↶', key: 'turnL', title: 'Turn left' },
+    { icon: '▲', key: 'fwd', title: 'Walk forward' },
+    { icon: '↷', key: 'turnR', title: 'Turn right' },
+    { icon: '◀', key: 'left', title: 'Step left' },
+    { icon: '▼', key: 'back', title: 'Walk back' },
+    { icon: '▶', key: 'right', title: 'Step right' },
+  ];
+
+  const state = { turnL: false, turnR: false, fwd: false, back: false, left: false, right: false };
+
+  for (const b of buttons) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'walk-pad-btn';
+    el.textContent = b.icon;
+    el.title = b.title;
+    const set = (v) => {
+      state[b.key] = v;
+      el.classList.toggle('active', v);
+    };
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      set(true);
+    });
+    el.addEventListener('pointerup', () => set(false));
+    el.addEventListener('pointerleave', () => set(false));
+    pad.appendChild(el);
+  }
+
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'walk-pad-reset';
+  resetBtn.textContent = 'Back to door';
+  resetBtn.addEventListener('click', () => {
+    if (onReset) onReset();
+  });
+  pad.appendChild(resetBtn);
+
+  return { el: pad, state };
 }

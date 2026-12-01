@@ -433,6 +433,54 @@ body {
   pointer-events: none;
 }
 
+/* Walk pad (rooms), bottom right */
+.walk-pad {
+  position: fixed;
+  bottom: 18px;
+  right: 20px;
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  gap: 6px;
+  z-index: 16;
+}
+
+.walk-pad-btn {
+  height: 44px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  touch-action: none;
+  user-select: none;
+}
+
+.walk-pad-btn.active {
+  background: rgba(110, 168, 255, 0.25);
+  border-color: var(--accent);
+}
+
+.walk-pad-reset {
+  grid-column: 1 / -1;
+  height: 36px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.walk-pad-reset:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
 /* Hotel card, right side */
 .hotel-card {
   position: fixed;
