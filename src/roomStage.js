@@ -16,6 +16,7 @@ import { wheelchairRoutes } from './rooms/wheelchair.js';
 import { createTour } from './rooms/tour.js';
 import { createExtras } from './rooms/extras.js';
 import { createRoomPanel } from './ui/roomPanel.js';
+import { createRoomToolbar } from './ui/roomToolbar.js';
 import { isDayMode, onDayNight } from './ui/dayNight.js';
 
 // Chosen bed setup per room type that has bedOptions (King / Twin).
@@ -94,10 +95,20 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   let ctx = null;
   let walk = null;
   let walkPad = null;
+  let padShown = true; // walk pad visibility, kept across room rebuilds
   const minimap = createMinimap();
   // Bottom-right HUD: walk pad next to the minimap.
   const hud = document.createElement('div');
   hud.className = 'room-hud';
+
+  // Upper-left toolbar: Instructions / Controls / StayFit Lab.
+  const toolbar = createRoomToolbar({
+    padVisible: () => padShown,
+    onTogglePad: (on) => {
+      padShown = on;
+      if (walkPad) walkPad.el.style.display = on ? '' : 'none';
+    },
+  });
 
   // Sheers slide open to one side (and back) over ~0.9 s.
   let sheerK = 0; // 0 closed … 1 open
@@ -277,8 +288,11 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     sheerTarget = 0;
 
     walkPad = createWalkPad({ onReset: () => walk.reset(), keys: walk.padKeys });
+    walkPad.el.style.display = padShown ? '' : 'none';
+    toolbar.syncPad(padShown);
     hud.replaceChildren(walkPad.el, minimap.el);
     document.body.appendChild(hud);
+    document.body.append(toolbar.el, toolbar.helpEl);
 
     const hotel = getHotel && getHotel();
     if (hotel && room) {
@@ -304,6 +318,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       extras.clear();
       if (walk) walk.detach();
       hud.remove();
+      toolbar.remove();
       spots.clear();
       measure.detach();
       panel.hide();

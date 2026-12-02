@@ -767,6 +767,155 @@ body {
   color: var(--text);
 }
 
+/* --------------------------------------------- room toolbar (upper left) */
+.room-toolbar {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 16;
+}
+
+.room-toolbar button {
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.room-toolbar button:hover {
+  border-color: rgba(110, 168, 255, 0.6);
+}
+
+.room-toolbar button.on {
+  border-color: rgba(110, 168, 255, 0.8);
+  background: rgba(110, 168, 255, 0.24);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25), inset 0 0 0 1px rgba(110, 168, 255, 0.25);
+}
+
+/* Instructions overlay, under the toolbar */
+.room-help {
+  position: fixed;
+  top: 58px;
+  left: 16px;
+  width: 300px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.3);
+  z-index: 16;
+  font-size: 12px;
+  line-height: 1.55;
+  display: none;
+}
+
+.room-help.show {
+  display: block;
+}
+
+.room-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.room-help-head b {
+  font-size: 13px;
+}
+
+.room-help-close {
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.room-help-close:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.room-help ul {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--text);
+}
+
+/* Room info hide/show (desktop) */
+.rp-head {
+  position: relative;
+}
+
+.rp-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rp-close:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* Hidden via inline style by roomPanel.js; phones force-hide it (☰ instead). */
+.room-panel-show {
+  position: fixed;
+  top: 58px; /* below the room toolbar row */
+  left: 16px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  z-index: 15;
+}
+
+.room-panel-show:hover {
+  border-color: rgba(110, 168, 255, 0.6);
+}
+
+/* Desktop: the ☰ toggle stays hidden; the show pill appears only when the
+   panel is hidden (roomPanel.js controls display). */
+@media (min-width: 761px) {
+  .room-panel-toggle { display: none !important; }
+}
+
+/* ✕-hidden room panel: display none on desktop, but phones use .open. */
+@media (min-width: 761px) {
+  .room-panel.hidden { display: none; }
+}
+
 /* ---------------------------------------------------------------- room HUD */
 .room-hud {
   position: fixed;
@@ -792,7 +941,7 @@ body {
 /* --------------------------------------------------------- room panel (left) */
 .room-panel {
   position: fixed;
-  top: 64px;
+  top: 60px;
   left: 16px;
   bottom: 16px;
   width: 320px;
@@ -841,6 +990,11 @@ body {
     background: var(--panel); color: var(--text); border: 1px solid var(--panel-border); font-family: inherit;
   }
   .minimap canvas { max-width: 120px; height: auto !important; }
+  /* Phones: toolbar under the breadcrumb, panel below it. */
+  .room-toolbar { top: 88px; left: 12px; gap: 6px; }
+  .room-toolbar button { padding: 7px 10px; font-size: 11px; }
+  .room-help { top: 126px; left: 12px; width: min(300px, calc(100vw - 24px)); }
+  .room-panel-show { display: none !important; }
 }
 
 /* ------------------------------------------- photo spots, measure, routes */
@@ -930,7 +1084,8 @@ body.measuring #scene { cursor: crosshair; }
   .daynight button { padding: 5px 9px; }
   .badge { top: 92px; right: 10px; left: auto; max-width: 60vw; font-size: 10px; }
   .hint { width: max-content; max-width: calc(100vw - 24px); text-align: center; bottom: 10px; }
-  .room-panel-toggle { top: 92px; }
+  .room-panel-toggle { top: 126px; }
+  .room-panel { top: 168px; }
 }
 
 /* King / Twin switch in the room panel */

@@ -21,9 +21,29 @@ export function createRoomPanel({ toast, actions }) {
   toggle.type = 'button';
   toggle.className = 'room-panel-toggle';
   toggle.textContent = '☰ Room';
-  toggle.addEventListener('click', () => el.classList.toggle('open'));
+  toggle.addEventListener('click', () => {
+    el.classList.toggle('open');
+    if (el.classList.contains('open')) setHidden(false); // phones: ☰ reopens after ✕
+  });
+
+  // Desktop: a ✕ in the panel header hides it; a small "Show info" pill
+  // brings it back. Hiding only changes display — no rebuild, no state reset.
+  function setHidden(v) {
+    hidden = v;
+    el.classList.toggle('hidden', v);
+    if (v) el.classList.remove('open'); // phones: ✕ closes the open sheet
+    showPill.style.display = v ? '' : 'none'; // hidden by CSS on phones
+  }
+  const showPill = document.createElement('button');
+  showPill.type = 'button';
+  showPill.className = 'room-panel-show';
+  showPill.style.display = 'none';
+  showPill.textContent = 'ⓘ Show room info';
+  showPill.title = 'Show the room information panel';
+  showPill.addEventListener('click', () => setHidden(false));
 
   let current = null; // { hotel, room, ctx }
+  let hidden = false; // panel hidden via ✕ — state is kept, only the DOM hides
   let viewer = 'stand';
   let sheersOpen = false;
   let routes = null; // { Bathroom: true, … } for the wheelchair
@@ -47,7 +67,7 @@ export function createRoomPanel({ toast, actions }) {
     const area = (ctx.W * ctx.L).toFixed(1);
     const others = hotel.roomTypes.filter((k) => k !== room.key).map((k) => rooms.find((r) => r.key === k)).filter(Boolean);
     el.innerHTML = `
-      <div class="rp-head"><h2>${esc(room.name)}</h2><div class="rp-sub">${esc(hotel.shortName)}</div></div>
+      <div class="rp-head"><h2>${esc(room.name)}</h2><button type="button" class="rp-close" title="Hide the room information panel">✕</button><div class="rp-sub">${esc(hotel.shortName)}</div></div>
       <div class="rp-size">
         <div><span>Listing says</span><b>${esc(room.listedSize)}</b></div>
         <div><span>3D model floor area</span><b>${area} m²</b><small>${ctx.W} × ${ctx.L} m</small></div>
@@ -80,6 +100,7 @@ export function createRoomPanel({ toast, actions }) {
       <div class="rp-booking"></div>
     `;
     el.querySelector('.rp-booking').appendChild(createBookingWidget({ hotel, toast, compact: true }));
+    el.querySelector('.rp-close')?.addEventListener('click', () => setHidden(true));
     el.querySelector('#rp-viewer').addEventListener('change', (e) => {
       viewer = e.target.value;
       actions.viewer?.(VIEWERS[viewer]);
@@ -194,11 +215,14 @@ export function createRoomPanel({ toast, actions }) {
       current = { hotel, room, ctx };
       sheersOpen = false;
       render();
-      document.body.append(el, toggle);
+      document.body.append(el, toggle, showPill);
+      // Keep the hidden choice across room switches (state is never reset).
+      setHidden(hidden);
     },
     hide() {
       el.remove();
       toggle.remove();
+      showPill.remove();
       el.classList.remove('open');
     },
     get viewer() {
