@@ -50,6 +50,7 @@ export function makeRoomContext(def) {
     roughness: 0.05,
     metalness: 0.4,
   });
+  glassMat.userData.measureSkip = true; // the measure tool ignores glass
   const curtainMat = new THREE.MeshStandardMaterial({
     color: 0xd8d2c4,
     transparent: true,
@@ -57,6 +58,7 @@ export function makeRoomContext(def) {
     roughness: 1,
     side: THREE.DoubleSide,
   });
+  curtainMat.userData.measureSkip = true; // and sheers
   const drapeMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 1, side: THREE.DoubleSide });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x2e3238, roughness: 0.5, metalness: 0.3 });
   const glowMat = new THREE.MeshStandardMaterial({

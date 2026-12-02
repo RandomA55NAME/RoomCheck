@@ -13,8 +13,26 @@ import { buildJwStudio } from './rooms/builders/jwStudio.js';
 import { buildMea1br } from './rooms/builders/mea1br.js';
 import { createWalk, createWalkPad } from './rooms/walk.js';
 import { createMinimap } from './rooms/minimap.js';
+import { createPhotoSpots } from './rooms/photoSpots.js';
+import { createMeasure } from './rooms/measure.js';
 import { createRoomPanel } from './ui/roomPanel.js';
 import { isDayMode, onDayNight } from './ui/dayNight.js';
+
+// Photo spot definitions from notes/room-layouts.md: photo, label, camera
+// position, look-at point, horizontal FOV, photo aspect, flip flag.
+const PHOTO_SPOTS = {
+  jwKing: [
+    { photo: 'jw_king_bed.jpg', label: 'Bedroom', pos: [0.3, 1.3, 4.4], look: [4.3, 1.0, 6.7], fov: 80, aspect: 1.5 },
+    { photo: 'jw_king_bath.jpg', label: 'Bathroom', pos: [2.25, 1.35, 3.05], look: [1.1, 1.05, 0], fov: 84, aspect: 1.5 },
+  ],
+  jwTwin: [
+    { photo: 'jw_twin_bed.jpg', label: 'Bedroom', pos: [3.95, 1.3, 3.75], look: [1.2, 1.0, 7.2], fov: 82, aspect: 1.5 },
+    { photo: 'jw_king_bath.jpg', label: 'Bathroom', pos: [2.25, 1.35, 3.05], look: [1.1, 1.05, 0], fov: 84, aspect: 1.5 },
+  ],
+  jwStudio: [
+    { photo: 'jw_studio.jpg', label: 'Studio', pos: [5.2, 1.2, 6.55], look: [0, 1.0, 7.3], fov: 78, aspect: 1.5 },
+  ],
+};
 
 // Room key → builder. Rooms without a builder yet show the test room.
 const BUILDERS = { jwKing: buildJwKing, jwTwin: buildJwTwin, jwStudio: buildJwStudio, mea1br: buildMea1br };
@@ -121,6 +139,25 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     setSheers(true);
   }
 
+  /* ---------------------------------------------- photo spots & measure */
+
+  const photoSpots = createPhotoSpots({
+    renderer,
+    camera,
+    walk,
+    toast,
+    onExit: () => panel.refresh?.(),
+  });
+
+  const measure = createMeasure({
+    renderer,
+    camera,
+    walk,
+    toast,
+    onList: (list) => panel.showMeasurements?.(list),
+  });
+  measure.attach();
+
   const panel = createRoomPanel({
     toast,
     actions: {
@@ -135,6 +172,19 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
         }
       },
       switchRoom: (room) => onSwitchRoom && onSwitchRoom(room),
+      measure: () => {
+        const on = measure.toggle();
+        toast(on ? 'Measure on — click two points. (M)' : 'Measure off.');
+      },
+      spots: () => {
+        photoSpots.showLabels(true);
+        toast('Click a gold photo label to compare with the listing photo.');
+      },
+      photo: (i) => {
+        const spots = PHOTO_SPOTS[getRoomKey ? getRoomKey() : ''] || [];
+        if (spots[i]) photoSpots.flyTo(spots[i]);
+      },
+      clearMeasure: () => measure.clear(),
     },
   });
 
@@ -174,6 +224,15 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     hud.replaceChildren(walkPad.el, minimap.el);
     document.body.appendChild(hud);
 
+    // Photo spots + measuring are (re)bound to this room.
+    photoSpots.setSpots(PHOTO_SPOTS[key] || []);
+    photoSpots.showLabels(false);
+    photoSpots.exit();
+    measure.clear();
+    measure.setScene(ctx.group);
+    scene.add(measure.overlay);
+    document.body.appendChild(measure.labelLayer);
+
     const hotel = getHotel && getHotel();
     if (hotel && room) panel.show(hotel, room, ctx);
   }
@@ -194,15 +253,29 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       if (walk) walk.detach();
       hud.remove();
       panel.hide();
+      photoSpots.exit();
+      photoSpots.showLabels(false);
+      measure.labelLayer.remove();
+      scene.remove(measure.overlay);
+      measure.clear();
     },
     update(dt) {
       const capped = Math.min(dt, 0.1); // steady walking speed on slow computers
+      if (photoSpots.active) {
+        // The comparison view is showing: animate its flight, nothing else.
+        photoSpots.update(capped);
+        return;
+      }
       if (walk) walk.update(capped);
       if (ctx && walk) {
         ctx.updateDoors({ x: walk.playerPos.x, z: walk.playerPos.z }, capped);
         minimap.draw(ctx, { x: walk.playerPos.x, z: walk.playerPos.z, yaw: walk.yaw });
       }
+      photoSpots.update(capped);
+      measure.update();
     },
-    resize() {},
+    resize() {
+      photoSpots.resize();
+    },
   };
 }

@@ -25,6 +25,7 @@ export function createRoomPanel({ toast, actions }) {
   let current = null; // { hotel, room, ctx }
   let viewer = 'stand';
   let sheersOpen = false;
+  let measurements = []; // [{text}] from the measure tool
 
   function fitsHtml(room) {
     const n = guestCount();
@@ -53,12 +54,13 @@ export function createRoomPanel({ toast, actions }) {
       <label class="rp-label" for="rp-viewer">View as</label>
       <select id="rp-viewer">${Object.entries(VIEWERS).map(([k, v]) => `<option value="${k}"${k === viewer ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
       <div class="rp-buttons">
-        <button type="button" data-a="measure">📏 Measure</button>
+        <button type="button" data-a="measure">📏 Measure (M)</button>
         <button type="button" data-a="door">🚪 Back to door</button>
         <button type="button" data-a="window">🪟 Go to window</button>
         <button type="button" data-a="sheers">${sheersOpen ? '🌫 Close sheers' : '🌤 Open sheers'}</button>
         <button type="button" data-a="spots" class="wide">📷 Photo spots</button>
       </div>
+      ${measurements.length ? `<div class="rp-label">Measurements</div><div class="rp-measure">${measurements.map((m, i) => `<div class="rp-measure-row"><span>${i + 1}.</span><b>${esc(m.text)}</b></div>`).join('')}<button type="button" data-a="clearMeasure">clear</button></div>` : ''}
       ${others.length ? `<div class="rp-label">Compare other rooms here</div><div class="rp-swap">${others.map((r) => `<button type="button" data-room="${r.key}">${esc(r.name)} · ${esc(r.listedSize)}</button>`).join('')}</div>` : ''}
       <div class="rp-booking"></div>
     `;
@@ -80,7 +82,6 @@ export function createRoomPanel({ toast, actions }) {
           actions.window?.();
           render();
         } else if (actions[a]) actions[a]();
-        else toast(a === 'measure' ? 'Measuring comes in the next update.' : 'Photo spots come in the next update.');
       })
     );
     el.querySelectorAll('[data-room]').forEach((b) =>
@@ -114,6 +115,16 @@ export function createRoomPanel({ toast, actions }) {
     },
     get viewer() {
       return VIEWERS[viewer];
+    },
+    // Called by the measure tool with its current measurement list.
+    showMeasurements(list) {
+      measurements = (list || []).map((m) => ({
+        text: m.dist < 1 ? `${Math.round(m.dist * 100)} cm` : `${m.dist.toFixed(2)} m`,
+      }));
+      render();
+    },
+    refresh() {
+      render();
     },
   };
 }
