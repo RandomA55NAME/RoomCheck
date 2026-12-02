@@ -246,12 +246,16 @@ export function createRoomPanel({ toast, actions }) {
       toggle.style.display = 'none';
     },
     unhideFromLab() {
+      if (!labHidden) return; // nothing to restore
       labHidden = false;
       el.classList.remove('lab-hidden');
       toggle.style.display = '';
       // Back to the exact pre-Lab visibility: ✕-hidden shows the pill again.
       showPill.style.display = hidden ? '' : 'none';
     },
+    // Safety: if the Lab is closed by any route, ensure the panel is never
+    // left stuck in lab-hidden (the stage calls this on lab close).
+    get labHidden() { return labHidden; },
     get viewer() {
       return VIEWERS[viewer];
     },

@@ -189,24 +189,15 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   const extras = createExtras({ scene, camera });
 
   // StayFit Lab: simulation layer + overlay UI. Opens from the toolbar.
-  stayfit = createStayFit({ scene });
-  stayfit.onChange((state) => {
-    toolbar.syncStayFit(state.open);
-    if (state.open) {
-      toolbar.closeOthersForLab(); // lab takes over the screen
-      panel.hideForLab(); // room info panel steps aside too
-    } else {
-      panel.unhideFromLab(); // restored to its exact pre-Lab visibility
-    }
-  });
+  stayfit = createStayFit({ scene, camera, dom: renderer.domElement, getRoomKey });
   const stayfitUI = createStayFitUI({
     lab: stayfit,
     getRoom,
+    getRoomKey,
     toast,
     photoAction: {
       // "Real Photos" tab: open the room's existing photo comparison.
       openPhoto: (i) => panelActionPhoto(i),
-      drawPlan: (host) => drawPlanInto(host),
     },
   });
   function panelActionPhoto(i) {
@@ -215,56 +206,6 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     const spot = (ctx.allSpots || ctx.spots)?.find((s) => s.photo === file);
     if (spot) spots.goPhoto(file);
     else window.open(`assets/${file}`, '_blank');
-  }
-  // Large floor plan for the Lab's "Floor Plan" tab, drawn from the same
-  // minimap data at a larger size (its own canvas; the minimap is untouched).
-  function drawPlanInto(host) {
-    if (!ctx) return;
-    host.replaceChildren();
-    const canvas = document.createElement('canvas');
-    host.appendChild(canvas);
-    const g = canvas.getContext('2d');
-    const MAXP = Math.min(window.innerWidth - 640, 520);
-    const s = Math.min(MAXP / ctx.W, 420 / ctx.L);
-    const pad = 12;
-    const w = Math.round(ctx.W * s + pad * 2);
-    const h = Math.round(ctx.L * s + pad * 2);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const X = (x) => pad + x * s;
-    const Z = (z) => pad + (ctx.L - z) * s;
-    g.fillStyle = '#20242d';
-    g.fillRect(X(0), Z(ctx.L), ctx.W * s, ctx.L * s);
-    for (const it of ctx.minimapItems) {
-      g.fillStyle = it.colour || '#8a8f96';
-      g.fillRect(X(it.x0), Z(it.z1), Math.max(1, (it.x1 - it.x0) * s), Math.max(1, (it.z1 - it.z0) * s));
-    }
-    g.strokeStyle = '#cfd5e0';
-    g.lineWidth = 2.5;
-    g.strokeRect(X(0), Z(ctx.L), ctx.W * s, ctx.L * s);
-    g.strokeStyle = '#6fb6ff';
-    g.lineWidth = 5;
-    g.beginPath();
-    for (const [x0, z0, x1, z1] of ctx.winLines || []) {
-      g.moveTo(X(x0), Z(z0));
-      g.lineTo(X(x1), Z(z1));
-    }
-    g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.85)';
-    g.font = '600 11px Inter, sans-serif';
-    g.textAlign = 'center';
-    for (const [text, x, z] of ctx.labels || []) g.fillText(text, X(x), Z(z) + 4);
-    // StayFit items as purple outlines.
-    g.strokeStyle = '#a78bfa';
-    g.lineWidth = 2;
-    for (const it of stayfit.state.items) {
-      const m = it.mesh;
-      g.strokeRect(X(m.position.x - it.def.w / 2), Z(m.position.z + it.def.d / 2), it.def.w * s, it.def.d * s);
-    }
   }
 
   function copyLink() {
@@ -319,6 +260,20 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       },
       bed: (b) => switchBeds(b),
     },
+  });
+
+  // Registered AFTER the panel exists: the lab's open/close events drive the
+  // toolbar button, the floating tools, and the room info panel. The emit
+  // passes the lab's public API — `on` is the boolean open-state getter.
+  stayfit.onChange((lab) => {
+    const isOpen = lab.on;
+    toolbar.syncStayFit(isOpen);
+    if (isOpen) {
+      toolbar.closeOthersForLab(); // lab takes over the screen
+      panel.hideForLab(); // room info panel steps aside too
+    } else {
+      panel.unhideFromLab(); // restored to its exact pre-Lab visibility
+    }
   });
 
   // King ↔ Twin: rebuild the room with the other beds, keeping your spot.
@@ -382,8 +337,8 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     measure.attach();
     spots.build(ctx);
     extras.build(ctx);
-    stayfit.clear();
-    stayfit.build(ctx, walk);
+    stayfit.attach();
+    stayfit.build(ctx, walk); // restores this room's saved layout
     sheerK = 0;
     sheerTarget = 0;
 
@@ -403,15 +358,17 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
 
   onDayNight(applyDayNight);
 
-  // Room-stage keys: R rotates the selected StayFit object while the StayFit
-  // Lab is open (no-op until that layer exists); Esc first cancels any
-  // unplaced StayFit preview, then falls through to the existing behaviour.
-  // Both ignore typing in form fields.
+  // Room-stage keys: R rotates the preview or the selected StayFit object
+  // while the Lab is open; Esc first cancels any unplaced preview, then
+  // falls through to the existing behaviour. Both skip typing in form fields.
   function onKey(e) {
     const t = e.target.tagName;
     if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
     if (e.key === 'r' || e.key === 'R') {
-      if (stayfit && stayfit.on) stayfit.rotateSelected?.();
+      if (stayfit && stayfit.on) {
+        if (stayfit.preview) stayfit.rotatePreview();
+        else stayfit.rotateSelected?.();
+      }
     } else if (e.key === 'Escape') {
       if (stayfit && stayfit.on && stayfit.cancelPreview?.()) e.preventDefault();
     }
@@ -433,7 +390,9 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     leave() {
       tour.stop();
       extras.clear();
-      stayfit.clear();
+      stayfit.cancelPreview();
+      stayfit.close();
+      stayfit.detach();
       stayfitUI.root.remove();
       if (walk) walk.detach();
       hud.remove();
@@ -451,6 +410,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       if (walk) walk.update(capped);
       tour.update(capped);
       extras.update();
+      stayfit.update();
       if (sheerK !== sheerTarget) {
         sheerK = sheerTarget > sheerK ? Math.min(1, sheerK + capped / 0.9) : Math.max(0, sheerK - capped / 0.9);
         applySheers();

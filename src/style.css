@@ -770,7 +770,7 @@ body {
 /* --------------------------------------------- room toolbar (upper left) */
 .room-toolbar {
   position: fixed;
-  top: 14px;
+  top: 56px; /* below the topbar so the logo/tagline stay readable */
   left: 16px;
   display: flex;
   gap: 8px;
@@ -805,7 +805,7 @@ body {
 /* Instructions overlay, under the toolbar */
 .room-help {
   position: fixed;
-  top: 58px;
+  top: 100px; /* below the toolbar row (top:56 + button height) */
   left: 16px;
   width: 300px;
   padding: 12px 14px;
@@ -882,15 +882,26 @@ body {
 
 /* Room info hide/show (desktop) */
 .rp-head {
-  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.rp-head h2 {
+  min-width: 0;
+  overflow-wrap: break-word;
+  padding-right: 2px;
+}
+
+.rp-save-slot {
+  display: inline-flex;
 }
 
 .rp-close {
-  position: absolute;
-  top: 0;
-  right: 0;
   width: 26px;
   height: 26px;
+  flex-shrink: 0;
   border: 1px solid var(--panel-border);
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.35);
@@ -908,7 +919,7 @@ body {
 /* Hidden via inline style by roomPanel.js; phones force-hide it (☰ instead). */
 .room-panel-show {
   position: fixed;
-  top: 58px; /* below the room toolbar row */
+  top: 100px; /* below the room toolbar row */
   left: 16px;
   padding: 8px 14px;
   border-radius: 10px;
@@ -941,7 +952,78 @@ body {
 /* StayFit Lab owns the screen: the room info panel steps aside. */
 .room-panel.lab-hidden { display: none !important; }
 
-/* ------------------------------------------------------------ StayFit Lab */
+/* StayFit selection states (no selection / placing / selected) */
+.sf-selection {
+  margin-top: 10px;
+}
+
+.sf-sel {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(110, 168, 255, 0.08);
+  border: 1px solid rgba(110, 168, 255, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sf-sel b {
+  font-size: 12px;
+}
+
+.sf-sel > span {
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1.45;
+}
+
+.sf-sel em.ok { color: #2dd4a7; font-style: normal; font-weight: 600; }
+.sf-sel em.bad { color: #ff8f7a; font-style: normal; font-weight: 600; }
+
+.sf-sel.placing {
+  border-color: rgba(45, 212, 167, 0.45);
+  background: rgba(45, 212, 167, 0.08);
+}
+
+.sf-sel.selected {
+  border-color: rgba(167, 139, 250, 0.5);
+  background: rgba(167, 139, 250, 0.1);
+}
+
+.sf-sel-hint {
+  color: var(--text-dim) !important;
+  font-style: italic;
+}
+
+.sf-sel-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.sf-sel-actions .sf-btn {
+  margin-top: 0;
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.sf-btn.ok {
+  border-color: rgba(45, 212, 167, 0.7);
+  background: rgba(45, 212, 167, 0.2);
+}
+
+.sf-btn.bad {
+  border-color: rgba(255, 90, 90, 0.55);
+  background: rgba(255, 90, 90, 0.14);
+}
+
+.sf-reset {
+  border-color: rgba(255, 178, 86, 0.5);
+  background: rgba(255, 178, 86, 0.12);
+  color: #e8c58c;
+}
+
+
 .stayfit {
   position: fixed;
   inset: 0;
@@ -951,6 +1033,8 @@ body {
 
 .stayfit .sf-panel,
 .stayfit .sf-tabs,
+.stayfit .sf-plan,
+.stayfit .sf-photos,
 .stayfit .sf-scenarios {
   pointer-events: auto;
 }
@@ -1218,6 +1302,8 @@ body {
   backdrop-filter: blur(10px);
   z-index: 1;
   line-height: 0;
+  cursor: crosshair;
+  touch-action: none;
 }
 
 .sf-photos {
@@ -1485,12 +1571,7 @@ body {
   color: var(--text);
 }
 
-/* Room panel header: name … save … close, aligned */
-.rp-save-slot {
-  position: absolute;
-  top: 0;
-  right: 34px;
-}
+/* Room panel header: name … save … close, aligned via the .rp-head grid */
 
 /* Saved stays modal */
 .saved-modal {
@@ -1665,7 +1746,7 @@ body {
 /* --------------------------------------------------------- room panel (left) */
 .room-panel {
   position: fixed;
-  top: 60px;
+  top: 104px; /* below the room toolbar row */
   left: 16px;
   bottom: 16px;
   width: 320px;
@@ -1717,7 +1798,7 @@ body {
   /* Phones: toolbar under the breadcrumb, panel below it. */
   .room-toolbar { top: 88px; left: 12px; gap: 6px; }
   .room-toolbar button { padding: 7px 10px; font-size: 11px; }
-  .room-help { top: 126px; left: 12px; width: min(300px, calc(100vw - 24px)); }
+  .room-help { top: 132px; left: 12px; width: min(300px, calc(100vw - 24px)); }
   .room-panel-show { display: none !important; }
 }
 
@@ -1808,8 +1889,8 @@ body.measuring #scene { cursor: crosshair; }
   .daynight button { padding: 5px 9px; }
   .badge { top: 92px; right: 10px; left: auto; max-width: 60vw; font-size: 10px; }
   .hint { width: max-content; max-width: calc(100vw - 24px); text-align: center; bottom: 10px; }
-  .room-panel-toggle { top: 126px; }
-  .room-panel { top: 168px; }
+  .room-panel-toggle { top: 132px; }
+  .room-panel { top: 174px; }
 }
 
 /* King / Twin switch in the room panel */
