@@ -566,7 +566,9 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
   // Bottom-left hint, like the reference ("Drag to orbit · click a hotel").
   const cityHint = document.createElement('div');
   cityHint.className = 'hint city-hint';
-  cityHint.textContent = 'Drag to orbit · right-drag to pan · scroll to zoom · click a hotel';
+  cityHint.textContent = window.matchMedia('(pointer: coarse)').matches
+    ? 'Drag to orbit · pinch to zoom · tap a hotel'
+    : 'Drag to orbit · right-drag to pan · scroll to zoom · click a hotel';
 
   for (const key of ['jw', 'mea']) {
     const hotel = hotels.find((h) => h.key === key);

@@ -417,7 +417,9 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
 
   const cityHint = document.createElement('div');
   cityHint.className = 'hint city-hint';
-  cityHint.textContent = 'Drag to orbit · right-drag to pan · scroll to zoom · click a hotel';
+  cityHint.textContent = window.matchMedia('(pointer: coarse)').matches
+    ? 'Drag to orbit · pinch to zoom · tap a hotel'
+    : 'Drag to orbit · right-drag to pan · scroll to zoom · click a hotel';
 
   let labelsVisible = false;
   const tmpV = new THREE.Vector3();

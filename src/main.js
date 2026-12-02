@@ -312,15 +312,26 @@ renderer.setAnimationLoop(() => {
   }
 });
 
+// On a tall phone screen the globe and city views would crop the sides (and
+// the hotel pins with them), so zoom those cameras out a little. The room
+// stage keeps zoom 1: its photo spots work out their own field of view.
+function fitCamera(key) {
+  const cam = stages[key].camera;
+  const aspect = window.innerWidth / window.innerHeight;
+  cam.aspect = aspect;
+  cam.zoom = key !== 'room' && aspect < 1 ? Math.sqrt(aspect) : 1;
+  cam.updateProjectionMatrix();
+}
+
 window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   for (const key of Object.keys(stages)) {
-    const stage = stages[key];
-    stage.camera.aspect = window.innerWidth / window.innerHeight;
-    stage.camera.updateProjectionMatrix();
-    stage.resize();
+    fitCamera(key);
+    stages[key].resize();
   }
 });
+for (const key of Object.keys(stages)) fitCamera(key);
+
 
 // Easy access from the devtools console while testing.
 window.__roomcheck = { goToStage, toast, stages };
