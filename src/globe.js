@@ -9,6 +9,7 @@ import { createTween, easeInOutCubic } from './tween.js';
 import { places } from './data/places.js';
 import { hotels } from './data/hotels.js';
 import { onDayNight } from './ui/dayNight.js';
+import { createSavedEntry } from './ui/savedStays.js';
 
 const EARTH_RADIUS = 1;
 const FLY_SECONDS = 2.1;
@@ -396,11 +397,13 @@ export function createGlobeStage({ renderer, onArrive, toast }) {
   instructions.className = 'globe-instructions';
   instructions.textContent = 'Drag to spin · scroll to zoom · click a pin.';
 
+  const savedEntry = createSavedEntry();
+
   const proto = document.createElement('p');
   proto.className = 'globe-proto';
   proto.textContent = 'Prototype: 3 hotels in 2 cities.';
 
-  panel.append(title, desc, searchWrap, quickWrap, instructions, proto);
+  panel.append(title, desc, searchWrap, quickWrap, savedEntry, instructions, proto);
   const panelHost = document.createElement('div');
   panelHost.append(panel, datalist);
 

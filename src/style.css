@@ -938,6 +938,225 @@ body {
   .room-panel.hidden { display: none; }
 }
 
+/* ---------------------------------------------------------- saved stays */
+/* Entry chip in the globe panel */
+.saved-entry {
+  position: relative;
+  margin-top: 14px;
+}
+
+.saved-entry button {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.saved-entry button:hover {
+  border-color: rgba(110, 168, 255, 0.6);
+  background: rgba(110, 168, 255, 0.12);
+}
+
+.saved-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0e1014;
+  font: 700 11px Inter, sans-serif;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* Compact ♡/♥ save buttons (hotel card + room panel) */
+.save-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.save-btn:hover {
+  border-color: rgba(110, 168, 255, 0.6);
+}
+
+.save-btn.on {
+  border-color: rgba(110, 168, 255, 0.8);
+  background: rgba(110, 168, 255, 0.18);
+  color: var(--text);
+}
+
+/* Room panel header: name … save … close, aligned */
+.rp-save-slot {
+  position: absolute;
+  top: 0;
+  right: 34px;
+}
+
+/* Saved stays modal */
+.saved-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 7, 10, 0.6);
+  backdrop-filter: blur(4px);
+}
+
+.saved-box {
+  width: min(440px, calc(100vw - 32px));
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+.saved-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.saved-head b {
+  font-size: 15px;
+}
+
+.saved-close {
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.saved-close:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.saved-list {
+  display: grid;
+  gap: 8px;
+}
+
+.saved-row {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.saved-row img {
+  width: 74px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.saved-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.saved-info b {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-info span {
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.saved-actions button {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.saved-explore {
+  border-color: rgba(110, 168, 255, 0.6) !important;
+  background: rgba(110, 168, 255, 0.18) !important;
+  font-weight: 600;
+}
+
+.saved-actions button:hover {
+  border-color: var(--accent);
+}
+
+.saved-empty {
+  padding: 18px 8px;
+  border-radius: 10px;
+  border: 1px dashed var(--panel-border);
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* Narrow screens: rows stack actions under the info */
+@media (max-width: 480px) {
+  .saved-row {
+    grid-template-columns: 64px 1fr;
+  }
+  .saved-row img {
+    width: 64px;
+    height: 46px;
+    grid-row: span 2;
+  }
+  .saved-actions {
+    grid-column: 2;
+  }
+}
+
 /* ---------------------------------------------------------------- room HUD */
 .room-hud {
   position: fixed;

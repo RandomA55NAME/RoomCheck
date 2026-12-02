@@ -17,6 +17,7 @@ import { hotels } from './data/hotels.js';
 import { rooms } from './data/rooms.js';
 import { ROOM_HASH } from './rooms/builders/index.js';
 import { openPlans, closePlans } from './ui/floorPlans.js';
+import { setExploreNavigation } from './ui/savedStays.js';
 import './style.css';
 
 /* ---------------------------------------------------------- renderer --- */
@@ -185,6 +186,22 @@ function enterRoom(hotel, room) {
   }
   toast(`${hotel.shortName} · ${room.name}`);
 }
+
+// "Explore" from Saved stays: a saved room walks straight into the room; a
+// saved hotel flies to its city and opens the hotel card — both reuse the
+// existing navigation, no duplicate pages.
+setExploreNavigation(({ hotel, room }) => {
+  if (room) {
+    enterRoom(hotel, room);
+    return;
+  }
+  state.place = places.find((p) => p.hotels.includes(hotel.key)) || state.place;
+  state.hotel = hotel;
+  state.room = null;
+  hotelCard.open(hotel);
+  const cityStageKey = state.place && state.place.key === 'kl' ? 'city' : 'penang';
+  goToStage(cityStageKey, { flyHotel: true });
+});
 
 // #jw-king etc. in the address bar while you're in a room.
 function setRoomHash() {

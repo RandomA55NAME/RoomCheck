@@ -6,6 +6,7 @@
 
 import { rooms } from '../data/rooms.js';
 import { createBookingWidget, roomBadge, onStayChange } from './booking.js';
+import { createSaveButton } from './savedStays.js';
 
 export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
   let cardEl = null;
@@ -72,6 +73,12 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
     const nameEl = document.createElement('h2');
     nameEl.textContent = hotel.name;
 
+    // Compact hotel-level save button (♡ ↔ ♥), under the name.
+    const saveBtn = createSaveButton(`hotel:${hotel.key}`, { hotelName: hotel.shortName });
+    saveBtn.addEventListener('saved-toggle', (e) => {
+      toast(e.detail.on ? `Saved ${hotel.name} to your stays.` : `Removed ${hotel.name} from your stays.`);
+    });
+
     const address = document.createElement('p');
     address.className = 'hotel-card-address';
     address.textContent = hotel.address;
@@ -80,9 +87,9 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
       const facts = document.createElement('p');
       facts.className = 'hotel-card-facts';
       facts.textContent = hotel.factsLine;
-      cardEl.append(hero, nameEl, address, facts);
+      cardEl.append(hero, nameEl, saveBtn, address, facts);
     } else {
-      cardEl.append(hero, nameEl, address);
+      cardEl.append(hero, nameEl, saveBtn, address);
     }
 
     const sectionTitle = document.createElement('h3');

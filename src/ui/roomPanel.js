@@ -5,6 +5,7 @@
 
 import { rooms } from '../data/rooms.js';
 import { createBookingWidget, guestCount, onStayChange } from './booking.js';
+import { createSaveButton } from './savedStays.js';
 
 export const VIEWERS = {
   stand: { label: 'Standing adult (eye 1.60 m)', eye: 1.6, r: 0.22 },
@@ -67,7 +68,7 @@ export function createRoomPanel({ toast, actions }) {
     const area = (ctx.W * ctx.L).toFixed(1);
     const others = hotel.roomTypes.filter((k) => k !== room.key).map((k) => rooms.find((r) => r.key === k)).filter(Boolean);
     el.innerHTML = `
-      <div class="rp-head"><h2>${esc(room.name)}</h2><button type="button" class="rp-close" title="Hide the room information panel">✕</button><div class="rp-sub">${esc(hotel.shortName)}</div></div>
+      <div class="rp-head"><h2>${esc(room.name)}</h2><span class="rp-save-slot"></span><button type="button" class="rp-close" title="Hide the room information panel">✕</button><div class="rp-sub">${esc(hotel.shortName)}</div></div>
       <div class="rp-size">
         <div><span>Listing says</span><b>${esc(room.listedSize)}</b></div>
         <div><span>3D model floor area</span><b>${area} m²</b><small>${ctx.W} × ${ctx.L} m</small></div>
@@ -101,6 +102,15 @@ export function createRoomPanel({ toast, actions }) {
     `;
     el.querySelector('.rp-booking').appendChild(createBookingWidget({ hotel, toast, compact: true }));
     el.querySelector('.rp-close')?.addEventListener('click', () => setHidden(true));
+    // Room-level save button (♡ ↔ ♥) in the header row.
+    const saveSlot = el.querySelector('.rp-save-slot');
+    if (saveSlot) {
+      const saveBtn = createSaveButton(`room:${room.key}`, { hotelName: hotel.shortName });
+      saveBtn.addEventListener('saved-toggle', (e) => {
+        toast(e.detail.on ? `Saved ${room.name} to your stays.` : `Removed ${room.name} from your stays.`);
+      });
+      saveSlot.appendChild(saveBtn);
+    }
     el.querySelector('#rp-viewer').addEventListener('change', (e) => {
       viewer = e.target.value;
       actions.viewer?.(VIEWERS[viewer]);
