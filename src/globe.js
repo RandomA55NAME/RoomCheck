@@ -68,13 +68,16 @@ export function createGlobeStage({ renderer, onArrive, toast }) {
   /* ------------------------------------------------------ earth mesh --- */
 
   const texLoader = new THREE.TextureLoader();
-  const earthTex = texLoader.load('assets/earth.jpg');
+  // Satellite-style Blue Marble texture: deep blue oceans, natural terrain
+  // colours, deserts, polar ice — replaces the flat Natural Earth map.
+  const earthTex = texLoader.load('assets/earth_satellite.jpg');
   earthTex.colorSpace = THREE.SRGBColorSpace;
   earthTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
   const earth = new THREE.Mesh(
     new THREE.SphereGeometry(EARTH_RADIUS, 128, 96),
-    new THREE.MeshStandardMaterial({ map: earthTex, roughness: 1, metalness: 0 })
+    // Slightly specular oceans (a touch below mirror-like), matte land.
+    new THREE.MeshStandardMaterial({ map: earthTex, roughness: 0.92, metalness: 0 })
   );
   scene.add(earth);
 
