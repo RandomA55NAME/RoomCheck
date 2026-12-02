@@ -269,7 +269,8 @@ export function makeRoomContext(def) {
   function updateDoors(playerPos, dt) {
     for (const d of doors) {
       // Distance from the player to the door centre.
-      const cx = d.axis === 'z' ? d.hinge.position.x : (d.from + d.to) / 2;
+      // d.cx: set when the room is mirrored (the hinge position is local).
+      const cx = d.cx ?? (d.axis === 'z' ? d.hinge.position.x : (d.from + d.to) / 2);
       const cz = d.axis === 'z' ? (d.from + d.to) / 2 : d.hinge.position.z;
       const dist = Math.hypot(playerPos.x - cx, playerPos.z - cz);
       d.target = dist < 1.5 ? Math.PI / 2.2 * d.swingSide : 0;
@@ -496,6 +497,7 @@ export function makeRoomContext(def) {
     sheers,
     lights,
     winLines,
+    doors,
     add,
     place,
     floor,

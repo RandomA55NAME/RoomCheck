@@ -50,6 +50,7 @@ export function createRoomPanel({ toast, actions }) {
         <div><span>3D model floor area</span><b>${area} m²</b><small>${ctx.W} × ${ctx.L} m</small></div>
       </div>
       <div class="rp-line">🛏 ${esc(room.beds)}</div>
+      ${room.bedOptions ? `<div class="rp-beds">${room.bedOptions.map((b) => `<button type="button" data-bed="${b}" class="${ctx.bed === b ? 'on' : ''}">${b === 'twin' ? '2 Twin beds' : '1 King bed'}</button>`).join('')}</div>` : ''}
       <div class="rp-line">↕ Ceiling ${ctx.H.toFixed(2)} m</div>
       <ul class="rp-facts">${room.facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
       <div class="rp-fits">${fitsHtml(room)}</div>
@@ -96,6 +97,9 @@ export function createRoomPanel({ toast, actions }) {
         } else if (actions[a]) actions[a]();
 
       })
+    );
+    el.querySelectorAll('[data-bed]').forEach((b) =>
+      b.addEventListener('click', () => actions.bed?.(b.dataset.bed))
     );
     el.querySelectorAll('[data-room]').forEach((b) =>
       b.addEventListener('click', () => actions.switchRoom?.(rooms.find((r) => r.key === b.dataset.room)))

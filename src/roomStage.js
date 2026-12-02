@@ -11,6 +11,9 @@ import { buildJwKing } from './rooms/builders/jwKing.js';
 import { buildJwTwin } from './rooms/builders/jwTwin.js';
 import { buildJwStudio } from './rooms/builders/jwStudio.js';
 import { buildMea1br } from './rooms/builders/mea1br.js';
+import { buildGhDeluxe, buildGhExec } from './rooms/builders/ghStd.js';
+import { buildGhSuite } from './rooms/builders/ghSuite.js';
+import { buildGhExecSuite } from './rooms/builders/ghExecSuite.js';
 import { createWalk, createWalkPad } from './rooms/walk.js';
 import { createMinimap } from './rooms/minimap.js';
 import { createPhotoSpots } from './rooms/photoSpots.js';
@@ -20,7 +23,18 @@ import { createRoomPanel } from './ui/roomPanel.js';
 import { isDayMode, onDayNight } from './ui/dayNight.js';
 
 // Room key → builder. Rooms without a builder yet show the test room.
-const BUILDERS = { jwKing: buildJwKing, jwTwin: buildJwTwin, jwStudio: buildJwStudio, mea1br: buildMea1br };
+const BUILDERS = {
+  jwKing: buildJwKing,
+  jwTwin: buildJwTwin,
+  jwStudio: buildJwStudio,
+  mea1br: buildMea1br,
+  ghDeluxe: buildGhDeluxe,
+  ghExec: buildGhExec,
+  ghSuite: buildGhSuite,
+  ghExecSuite: buildGhExecSuite,
+};
+// Chosen bed setup per room type that has bedOptions (King / Twin).
+const bedChoice = {};
 
 // Window views: equirectangular photos per view type (city / sea).
 const VIEW_FILES = {
@@ -156,12 +170,29 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       spots: () => spots.toggle(),
       photo: (i) => {
         const file = getRoom && getRoom()?.photos?.[i];
-        const spot = ctx.spots?.find((s) => s.photo === file);
+        const spot = (ctx.allSpots || ctx.spots)?.find((s) => s.photo === file);
+        // A photo of the other bed setup: switch the beds first.
+        if (spot?.bed && spot.bed !== ctx.bed) {
+          switchBeds(spot.bed, { silent: true });
+          toast(spot.bed === 'twin' ? 'This photo shows the twin-bed setup, so the room now has 2 twin beds.' : 'This photo shows the king-bed setup, so the room now has 1 king bed.');
+        }
         if (spot) spots.goPhoto(file);
         else if (file) window.open(`assets/${file}`, '_blank');
       },
+      bed: (b) => switchBeds(b),
     },
   });
+
+  // King ↔ Twin: rebuild the room with the other beds, keeping your spot.
+  function switchBeds(b, { silent = false } = {}) {
+    const key = getRoomKey ? getRoomKey() : '';
+    if (!ctx || ctx.bed === b) return;
+    const pose = walk ? { x: walk.pos.x, z: walk.pos.y, yaw: walk.yaw, pitch: walk.pitch } : null;
+    bedChoice[key] = b;
+    buildRoom();
+    if (pose && !walk.collides(pose.x, pose.z)) walk.setPose(pose.x, pose.z, pose.yaw, pose.pitch);
+    if (!silent) toast(b === 'twin' ? 'Now showing 2 twin beds (1.2 × 2.0 m each).' : 'Now showing 1 king bed (1.93 × 2.03 m).');
+  }
 
   function buildRoom() {
     // Tear down any previous room.
@@ -172,10 +203,11 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     if (walkPad) walkPad.el.remove();
 
     const key = getRoomKey ? getRoomKey() : 'test';
-    ctx = (BUILDERS[key] || buildTestRoom)();
+    const room = getRoom && getRoom();
+    const bedType = room?.bedOptions ? bedChoice[key] || room.bedOptions[0] : undefined;
+    ctx = (BUILDERS[key] || buildTestRoom)({ bed: bedType });
     scene.add(ctx.group);
 
-    const room = getRoom && getRoom();
     viewKind = room?.windowView === 'sea' ? 'sea' : 'city';
 
     // Aim the sun through the window side.

@@ -77,6 +77,7 @@ export const rooms = [
   },
   {
     key: 'ghDeluxe',
+    bedOptions: ['king', 'twin'], // the room panel switches the 3D beds
     name: 'Deluxe King or Twin',
     listedSize: '38 m²',
     size3d: [4.2, 9.0, 2.7],
@@ -95,6 +96,7 @@ export const rooms = [
   },
   {
     key: 'ghExec',
+    bedOptions: ['king', 'twin'], // the room panel switches the 3D beds
     name: 'Executive Double or Twin',
     listedSize: '38 m²',
     size3d: [4.2, 9.0, 2.7], // Deluxe plan, mirrored

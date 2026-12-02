@@ -932,3 +932,11 @@ body.measuring #scene { cursor: crosshair; }
   .hint { width: max-content; max-width: calc(100vw - 24px); text-align: center; bottom: 10px; }
   .room-panel-toggle { top: 92px; }
 }
+
+/* King / Twin switch in the room panel */
+.rp-beds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0 4px; }
+.rp-beds button {
+  padding: 7px 8px; border-radius: 8px; border: 1px solid var(--panel-border);
+  background: rgba(255,255,255,.04); color: var(--text-dim); font: inherit; font-size: 12px; cursor: pointer;
+}
+.rp-beds button.on { color: var(--text); border-color: var(--accent); background: rgba(110,168,255,.18); }
