@@ -25,7 +25,7 @@ export function buildJwTwin() {
   // Two 1.2 × 2.0 m beds, headboards against z = L.
   for (const x of [x1, x2]) {
     place(bed(1.2, 2.0, { base: 0xe9e4d8, runner: 0x7a4a52 }), x, L - 0.1 - 1.0, Math.PI, {
-      collide: { x0: x - 0.6, z0: L - 2.15, x1: x + 0.6, z1: L },
+      collide: { x0: x - 0.6, z0: L - 2.1, x1: x + 0.6, z1: L },
       plan: '#ddd6ca',
     });
     ctx.light(x, 2.4, L - 0.35, 0.35, 1.3);
@@ -38,14 +38,24 @@ export function buildJwTwin() {
   place(tv(1.15), xn, bathL + 0.08, 0).position.y = 1.45;
 
   // Round desk + chair by the window.
-  place(deskRound(), 4.45, 4.0, 0, { collide: { w: 1.1, d: 1.1 }, plan: '#5a4a40' });
-  place(officeChair(), 4.45, 4.85, Math.PI, { collide: { w: 0.55, d: 0.55 }, plan: '#222222' });
+  // (Placed so a 0.72 m wheelchair can still pass between the bed and the desk.)
+  place(deskRound(), 4.45, 3.8, 0, { collide: { w: 1.0, d: 1.0 }, plan: '#5a4a40' });
+  place(officeChair(), 4.75, 4.65, -2.78, { collide: { w: 0.55, d: 0.55 }, plan: '#222222' });
 
   ctx.downlight(1.2, 4.4);
   ctx.downlight(3.4, 5.6);
 
-  ctx.labels = [['BEDS', xn, L - 1.1], ['BATH', 1.3, 1.6], ['DESK', 4.45, 4.0], ['TV', xn, bathL + 0.3], ['ENTRY', 3.85, 0.4]];
+  ctx.labels = [['BEDS', xn, L - 1.1], ['BATH', 1.3, 1.6], ['DESK', 4.45, 3.8], ['TV', xn, bathL + 0.3], ['ENTRY', 3.85, 0.4]];
   ctx.start = { x: (doorX[0] + doorX[1]) / 2, z: 0.6, yaw: Math.PI };
   ctx.windowSide = 'x';
+  ctx.spots = [
+    { photo: 'jw_twin_bed.jpg', label: 'Bedroom', pos: [3.95, 1.3, 3.75], at: [1.2, 1.0, 7.2], hfov: 82, aspect: 1.5 },
+    { photo: 'jw_king_bath.jpg', label: 'Bathroom', pos: [2.25, 1.35, 3.05], at: [1.1, 1.05, 0], hfov: 84, aspect: 1.5 },
+  ];
+  ctx.targets = {
+    Bathroom: (x, z) => x < 2.65 && z < 3.25,
+    Bedside: (x, z) => z > 5.2 && z < 7.0 && (x > x2 + 0.6 || x < x1 - 0.6 || (x > x1 + 0.6 && x < x2 - 0.6)),
+    Window: (x, z, c) => x > c.W - 1.2 && z > winFrom,
+  };
   return ctx;
 }

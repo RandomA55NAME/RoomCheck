@@ -134,5 +134,17 @@ export function buildMea1br() {
 
   ctx.labels = [['BED', 1.1, bz], ['BATH', 1.3, 3.8], ['KITCHEN', 5.6, 1.0], ['DINING', 6.0, 3.35], ['LIVING', 5.5, 6.9], ['ENTRY', 3.05, 0.4]];
   ctx.start = { x: (doorX[0] + doorX[1]) / 2, z: 0.6, yaw: Math.PI };
+  // These photos are wide (2.364:1), so the spots use yaw/pitch instead of a look-at point.
+  ctx.spots = [
+    { photo: 'mea_bedroom.jpg', label: 'Bedroom', pos: [3.2, 1.3, 5.42], yaw: Math.PI - 0.5, pitch: -0.14, hfov: 86, aspect: 2.364 },
+    { photo: 'mea_living.jpg', label: 'Living', pos: [4.55, 1.3, 2.75], yaw: Math.PI + 0.2, pitch: -0.13, hfov: 84, aspect: 2.364 },
+    { photo: 'mea_kitchen.jpg', label: 'Kitchen', pos: [6.55, 1.35, 6.1], yaw: 0.33, pitch: -0.08, hfov: 80, aspect: 2.364 },
+    { photo: 'mea_bathroom.jpg', label: 'Bathroom', pos: [2.3, 1.35, 3.5], yaw: Math.PI / 2 + 0.3, pitch: -0.12, hfov: 84, aspect: 2.364 },
+  ];
+  ctx.targets = {
+    Bathroom: (x, z) => x < 2.45 && z > 2.35 && z < 5.15,
+    Bedside: (x, z) => x > 2.15 && x < 3.05 && z > 6.0 && z < 8.1,
+    Window: (x, z, c) => z > c.L - 1.0,
+  };
   return ctx;
 }

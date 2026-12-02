@@ -55,5 +55,16 @@ export function buildJwKing() {
 
   ctx.labels = [['BED', W - 1.1, zc], ['BATH', 1.3, 1.6], ['DESK', 0.75, L - 0.75], ['TV', 0.3, zc], ['ENTRY', 3.3, 0.4]];
   ctx.start = { x: (doorX[0] + doorX[1]) / 2, z: 0.6, yaw: Math.PI };
+  // Where each listing photo was taken from (position, look-at, horizontal FOV, aspect).
+  ctx.spots = [
+    { photo: 'jw_king_bed.jpg', label: 'Bedroom', pos: [0.3, 1.3, 4.4], at: [4.3, 1.0, 6.7], hfov: 80, aspect: 1.5 },
+    { photo: 'jw_king_bath.jpg', label: 'Bathroom', pos: [2.25, 1.35, 3.05], at: [1.1, 1.05, 0], hfov: 84, aspect: 1.5 },
+  ];
+  // Wheelchair route targets.
+  ctx.targets = {
+    Bathroom: (x, z) => x < 2.65 && z < 3.25,
+    Bedside: (x, z) => x > 2.2 && x < 3.85 && ((z > 4.3 && z < 4.95) || (z > 6.95 && z < 7.6)),
+    Window: (x, z, c) => z > c.L - 1.0,
+  };
   return ctx;
 }

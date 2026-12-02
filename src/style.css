@@ -843,188 +843,80 @@ body {
   .minimap canvas { max-width: 120px; height: auto !important; }
 }
 
-/* ===== Photo spots (step 12) ===== */
-
-/* Gold round labels floating in 3D at photo positions */
-.photo-spot-labels {
+/* ------------------------------------------- photo spots, measure, routes */
+.spot-marker {
   position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 14;
-}
-
-.photo-spot-dot {
-  position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -100%);
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px 4px 4px;
-  border: 1px solid rgba(217, 181, 98, 0.7);
+  padding: 3px 10px 3px 3px;
   border-radius: 999px;
-  background: rgba(30, 26, 18, 0.85);
-  color: #f4d78a;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
+  border: 2px solid #e8b84a;
+  background: rgba(20, 18, 12, 0.82);
+  color: #ffe2a0;
+  font: 600 12px Inter, sans-serif;
   cursor: pointer;
-  pointer-events: auto;
+  z-index: 12;
   white-space: nowrap;
-  backdrop-filter: blur(4px);
 }
-
-.photo-spot-dot img {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 2px solid #d9b562;
-}
-
-.photo-spot-dot:hover {
-  border-color: #f4d78a;
-  background: rgba(60, 50, 30, 0.9);
-}
-
-/* The comparison overlay: real photo centred over the 3D view */
-.photo-spot-layer {
+.spot-marker img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.spot-marker:hover { background: rgba(60, 48, 20, 0.9); }
+.photo-overlay {
   position: fixed;
-  inset: 0;
-  z-index: 22;
+  left: 50%;
+  top: 50%;
+  z-index: 13;
   pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.photo-spot-photo {
-  position: relative;
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5);
-  pointer-events: auto;
-}
-
-.photo-spot-photo img {
-  width: 100%;
-  height: 100%;
   object-fit: cover;
-  display: block;
 }
-
-.photo-spot-note {
-  position: absolute;
-  top: 70px;
+.photo-bar {
+  position: fixed;
   left: 50%;
-  transform: translateX(-50%);
-  max-width: 420px;
-  padding: 8px 14px;
-  border-radius: 10px;
-  background: rgba(14, 16, 22, 0.82);
-  border: 1px solid var(--panel-border);
-  color: var(--text);
-  font-size: 12px;
-  line-height: 1.5;
-  text-align: center;
-  pointer-events: none;
-}
-
-/* Bottom bar: 3D [slider] Photo · Flip · ✕ */
-.photo-spot-bar {
-  position: absolute;
-  bottom: 26px;
-  left: 50%;
+  bottom: 18px;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 16px;
+  padding: 8px 14px;
   border-radius: 999px;
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  backdrop-filter: blur(10px);
-  pointer-events: auto;
-  z-index: 23;
-}
-
-.photo-spot-bar span {
+  backdrop-filter: blur(8px);
+  z-index: 17;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--text-dim);
 }
-
-.photo-spot-bar input[type='range'] {
-  width: 180px;
-  accent-color: #8f6fd9;
+.photo-bar input { width: 160px; }
+.photo-bar button {
+  padding: 5px 10px; border-radius: 8px; border: 1px solid var(--panel-border);
+  background: rgba(255,255,255,.06); color: var(--text); font-family: inherit; cursor: pointer;
 }
-
-.photo-spot-bar button {
-  padding: 5px 12px;
-  border: 1px solid var(--panel-border);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.photo-spot-bar button:hover {
-  border-color: var(--accent);
-}
-
-/* ===== Measure tool (step 12) ===== */
-
-.measure-labels {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 15;
-}
-
 .measure-label {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  padding: 3px 9px;
+  position: fixed;
+  transform: translate(-50%, -130%);
+  padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #14181e;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  background: #fff;
+  color: #111;
+  font: 700 12px Inter, sans-serif;
+  pointer-events: none;
+  z-index: 12;
+}
+body.measuring #scene { cursor: crosshair; }
+.rp-buttons button.on { border-color: var(--accent); background: rgba(110,168,255,.18); }
+.rp-routes b { font-weight: 700; margin-right: 6px; white-space: nowrap; }
+.rp-routes b.yes { color: #8fe3aa; }
+.rp-routes b.no { color: #ff8f7a; }
+.rp-mlist { display: flex; flex-wrap: wrap; gap: 6px; }
+.rp-mlist span { background: #fff; color: #111; border-radius: 6px; padding: 2px 8px; font-weight: 700; font-size: 12px; }
+.rp-clear { margin-left: 6px; background: none; border: none; color: var(--accent); cursor: pointer; font: inherit; text-transform: none; }
+
+/* phones: hotel card at the bottom, smaller markers */
+@media (max-width: 760px) {
+  .hotel-card { top: auto; left: 8px; right: 8px; width: auto; max-height: 48vh; bottom: 8px; }
+  .spot-marker span { display: none; }
+  .spot-marker { padding: 2px; }
+  .photo-bar input { width: 100px; }
+  .room-panel-toggle::after { content: ' info'; }
 }
 
-/* Measurement list in the room panel */
-.rp-measure {
-  margin-top: 6px;
-}
-
-.rp-measure-row {
-  display: flex;
-  gap: 8px;
-  padding: 4px 6px;
-  font-size: 12px;
-  color: var(--text);
-}
-
-.rp-measure-row span {
-  color: var(--text-dim);
-}
-
-.rp-measure button {
-  margin-top: 4px;
-  padding: 4px 10px;
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.3);
-  color: var(--text-dim);
-  font-family: inherit;
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.rp-measure button:hover {
-  color: var(--text);
-  border-color: var(--accent);
-}

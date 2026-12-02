@@ -15,24 +15,9 @@ import { createWalk, createWalkPad } from './rooms/walk.js';
 import { createMinimap } from './rooms/minimap.js';
 import { createPhotoSpots } from './rooms/photoSpots.js';
 import { createMeasure } from './rooms/measure.js';
+import { wheelchairRoutes } from './rooms/wheelchair.js';
 import { createRoomPanel } from './ui/roomPanel.js';
 import { isDayMode, onDayNight } from './ui/dayNight.js';
-
-// Photo spot definitions from notes/room-layouts.md: photo, label, camera
-// position, look-at point, horizontal FOV, photo aspect, flip flag.
-const PHOTO_SPOTS = {
-  jwKing: [
-    { photo: 'jw_king_bed.jpg', label: 'Bedroom', pos: [0.3, 1.3, 4.4], look: [4.3, 1.0, 6.7], fov: 80, aspect: 1.5 },
-    { photo: 'jw_king_bath.jpg', label: 'Bathroom', pos: [2.25, 1.35, 3.05], look: [1.1, 1.05, 0], fov: 84, aspect: 1.5 },
-  ],
-  jwTwin: [
-    { photo: 'jw_twin_bed.jpg', label: 'Bedroom', pos: [3.95, 1.3, 3.75], look: [1.2, 1.0, 7.2], fov: 82, aspect: 1.5 },
-    { photo: 'jw_king_bath.jpg', label: 'Bathroom', pos: [2.25, 1.35, 3.05], look: [1.1, 1.05, 0], fov: 84, aspect: 1.5 },
-  ],
-  jwStudio: [
-    { photo: 'jw_studio.jpg', label: 'Studio', pos: [5.2, 1.2, 6.55], look: [0, 1.0, 7.3], fov: 78, aspect: 1.5 },
-  ],
-};
 
 // Room key → builder. Rooms without a builder yet show the test room.
 const BUILDERS = { jwKing: buildJwKing, jwTwin: buildJwTwin, jwStudio: buildJwStudio, mea1br: buildMea1br };
@@ -47,7 +32,8 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd4ff); // until the view photo loads
 
-  const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.06, 300);
+  const NORMAL_FOV = 66;
+  const camera = new THREE.PerspectiveCamera(NORMAL_FOV, window.innerWidth / window.innerHeight, 0.06, 300);
 
   /* ------------------------------------------------------ window view */
 
@@ -139,24 +125,17 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     setSheers(true);
   }
 
-  /* ---------------------------------------------- photo spots & measure */
-
-  const photoSpots = createPhotoSpots({
-    renderer,
-    camera,
-    walk,
-    toast,
-    onExit: () => panel.refresh?.(),
-  });
-
+  // Photo spots + tape measure.
+  const spots = createPhotoSpots({ camera, walk: () => walk, toast, normalFov: NORMAL_FOV });
   const measure = createMeasure({
-    renderer,
+    scene,
     camera,
-    walk,
+    dom: renderer.domElement,
+    getGroup: () => ctx.group,
     toast,
-    onList: (list) => panel.showMeasurements?.(list),
+    onChange: (list) => panel.setMeasures(list, measure.on),
   });
-  measure.attach();
+  let lastTight = 0;
 
   const panel = createRoomPanel({
     toast,
@@ -172,24 +151,22 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
         }
       },
       switchRoom: (room) => onSwitchRoom && onSwitchRoom(room),
-      measure: () => {
-        const on = measure.toggle();
-        toast(on ? 'Measure on — click two points. (M)' : 'Measure off.');
-      },
-      spots: () => {
-        photoSpots.showLabels(true);
-        toast('Click a gold photo label to compare with the listing photo.');
-      },
+      measure: () => measure.toggle(),
+      clearMeasures: () => measure.clear(),
+      spots: () => spots.toggle(),
       photo: (i) => {
-        const spots = PHOTO_SPOTS[getRoomKey ? getRoomKey() : ''] || [];
-        if (spots[i]) photoSpots.flyTo(spots[i]);
+        const file = getRoom && getRoom()?.photos?.[i];
+        const spot = ctx.spots?.find((s) => s.photo === file);
+        if (spot) spots.goPhoto(file);
+        else if (file) window.open(`assets/${file}`, '_blank');
       },
-      clearMeasure: () => measure.clear(),
     },
   });
 
   function buildRoom() {
     // Tear down any previous room.
+    spots.clear();
+    measure.detach();
     if (walk) walk.detach();
     if (ctx) scene.remove(ctx.group);
     if (walkPad) walkPad.el.remove();
@@ -219,22 +196,24 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     walk.setViewer(panel.viewer);
     walk.setFloor(ctx.group.children.find((c) => c.isMesh && c.geometry?.type === 'PlaneGeometry'));
     walk.attach();
+    walk.onTight = () => {
+      const now = performance.now();
+      if (now - lastTight < 4000) return;
+      lastTight = now;
+      toast("Blocked: a person could walk through here, but it's too narrow for a 0.72 m wheelchair.");
+    };
+    measure.attach();
+    spots.build(ctx);
 
-    walkPad = createWalkPad({ onReset: () => walk.reset() });
+    walkPad = createWalkPad({ onReset: () => walk.reset(), keys: walk.padKeys });
     hud.replaceChildren(walkPad.el, minimap.el);
     document.body.appendChild(hud);
 
-    // Photo spots + measuring are (re)bound to this room.
-    photoSpots.setSpots(PHOTO_SPOTS[key] || []);
-    photoSpots.showLabels(false);
-    photoSpots.exit();
-    measure.clear();
-    measure.setScene(ctx.group);
-    scene.add(measure.overlay);
-    document.body.appendChild(measure.labelLayer);
-
     const hotel = getHotel && getHotel();
-    if (hotel && room) panel.show(hotel, room, ctx);
+    if (hotel && room) {
+      panel.show(hotel, room, ctx);
+      panel.setRoutes(ctx.targets ? wheelchairRoutes(ctx) : null);
+    }
   }
 
   onDayNight(applyDayNight);
@@ -252,30 +231,22 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     leave() {
       if (walk) walk.detach();
       hud.remove();
+      spots.clear();
+      measure.detach();
       panel.hide();
-      photoSpots.exit();
-      photoSpots.showLabels(false);
-      measure.labelLayer.remove();
-      scene.remove(measure.overlay);
-      measure.clear();
     },
     update(dt) {
       const capped = Math.min(dt, 0.1); // steady walking speed on slow computers
-      if (photoSpots.active) {
-        // The comparison view is showing: animate its flight, nothing else.
-        photoSpots.update(capped);
-        return;
-      }
+      // Pressing the pad while looking at a photo goes back to walking.
+      if (spots.active && walk && Object.values(walk.padKeys).some(Boolean)) spots.exit();
       if (walk) walk.update(capped);
+      spots.update(capped);
+      measure.update();
       if (ctx && walk) {
         ctx.updateDoors({ x: walk.playerPos.x, z: walk.playerPos.z }, capped);
         minimap.draw(ctx, { x: walk.playerPos.x, z: walk.playerPos.z, yaw: walk.yaw });
       }
-      photoSpots.update(capped);
-      measure.update();
     },
-    resize() {
-      photoSpots.resize();
-    },
+    resize() {},
   };
 }

@@ -86,7 +86,8 @@ export function buildJwStudio() {
   place(officeChair(), 0.95, 4.15, -Math.PI / 2, { collide: { w: 0.55, d: 0.55 }, plan: '#222222' });
 
   /* living: daybed sofa under the window, glass side table, floor lamp */
-  place(sofa(2.5, { colour: 0x6e625a }), 3.75, L - 0.5, Math.PI, { collide: { x0: 2.5, z0: L - 0.9, x1: 5.0, z1: L - 0.1 }, plan: '#6e625a' });
+  // (Sofa and dining table leave a 0.8 m gap so a wheelchair can reach the window.)
+  place(sofa(2.0, { colour: 0x6e625a }), 3.95, L - 0.5, Math.PI, { collide: { x0: 2.95, z0: L - 0.9, x1: 4.95, z1: L - 0.1 }, plan: '#6e625a' });
   const side = new THREE.Group();
   const gt = cyl(0.25, 0.25, 0.02, ctx.materials.glassMat, 32);
   gt.position.y = 0.55;
@@ -98,16 +99,22 @@ export function buildJwStudio() {
   ctx.light(5.8, 1.5, L - 0.6, 0.2, 1.4);
 
   /* dining: round table for 4 in the window corner, console with lamps */
-  place(diningTable(4), 1.6, 7.55, 0, { collide: { x0: 0.9, z0: 6.85, x1: 2.3, z1: 8.25 }, plan: '#3b2f29' });
+  place(diningTable(4), 1.4, 7.55, 0, { collide: { x0: 0.7, z0: 6.85, x1: 2.1, z1: 8.25 }, plan: '#3b2f29' });
   place(consoleTable(), 0.2, 8.1, Math.PI / 2, { collide: { x0: 0, z0: 7.6, x1: 0.4, z1: 8.6 }, plan: '#4e3d2c' }).scale.x = 0.72;
   for (const dz of [-0.35, 0.35]) place(drumLamp(), 0.2, 8.1 + dz, 0).position.y = 0.83;
 
-  ctx.downlight(1.6, 7.55);
+  ctx.downlight(1.4, 7.55);
   ctx.downlight(2.8, 5.6);
   ctx.downlight(3.9, 7.8);
   ctx.downlight(4.6, 4.3);
 
-  ctx.labels = [['BED', W - 1.1, zc], ['BATH', 5.4, 1.5], ['SOFA', 3.75, L - 0.6], ['DINING', 1.6, 7.6], ['DESK', 0.4, 4.15], ['ENTRY', 2.65, 0.4]];
+  ctx.labels = [['BED', W - 1.1, zc], ['BATH', 5.4, 1.5], ['SOFA', 3.95, L - 0.6], ['DINING', 1.4, 7.6], ['DESK', 0.4, 4.15], ['ENTRY', 2.65, 0.4]];
   ctx.start = { x: (doorX[0] + doorX[1]) / 2, z: 0.6, yaw: Math.PI };
+  ctx.spots = [{ photo: 'jw_studio.jpg', label: 'Studio', pos: [5.2, 1.2, 6.55], at: [0, 1.0, 7.3], hfov: 78, aspect: 1.5 }];
+  ctx.targets = {
+    Bathroom: (x, z) => x > bathX + 0.05 && z < bz - 0.05,
+    Bedside: (x, z) => x > 5.2 && x < 6.95 && (z < zc - 1.0 || z > zc + 1.0),
+    Window: (x, z, c) => z > c.L - 1.2,
+  };
   return ctx;
 }

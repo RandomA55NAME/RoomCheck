@@ -1,155 +1,129 @@
-// Measuring tool: "📏 Measure" button and the M key. Click two points on any
-// solid surface (glass and sheers are ignored); draws a white line with a
-// white label in metres (cm under 1 m) that follows the 3D points on screen.
-// Measurements are listed in the room panel with a "clear" button.
+// Tape measure: click two points on any solid surface (glass and sheers are
+// ignored) and get a white line with a label in metres (cm under 1 m) that
+// follows the 3D point on screen. Toggle with the 📏 button or the M key.
 
 import * as THREE from 'three';
 
-const RAY_IGNORE = new Set(['glass', 'sheer']); // material names we skip
+export function createMeasure({ scene, camera, dom, getGroup, toast, onChange }) {
+  let on = false;
+  let first = null; // first clicked point
+  const items = []; // { a, b, line, dots, el, d }
+  const ray = new THREE.Raycaster();
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false });
+  const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
+  let downAt = null;
 
-export function createMeasure({ renderer, camera, walk, toast, onList }) {
-  const dom = renderer.domElement;
-  const raycaster = new THREE.Raycaster();
-  const pointer = new THREE.Vector2();
-  let enabled = false;
-  let clicks = [];
-  let scene = null;
+  const fmt = (d) => (d < 1 ? `${Math.round(d * 100)} cm` : `${d.toFixed(2)} m`);
 
-  // 3D overlay group: white lines + endpoint dots.
-  const overlay = new THREE.Group();
-  overlay.renderOrder = 5;
-
-  // HTML labels follow the 3D points on screen.
-  const labelLayer = document.createElement('div');
-  labelLayer.className = 'measure-labels';
-
-  const measurements = []; // {a: Vector3, b: Vector3, line, dotA, dotB, el}
-
-  function setScene(s) {
-    scene = s;
+  function dot(p) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 8), dotMat);
+    m.position.copy(p);
+    m.renderOrder = 10;
+    scene.add(m);
+    return m;
   }
 
-  function toggle() {
-    enabled = !enabled;
-    clicks = [];
-    if (enabled) {
-      toast('Measure: click two points on any surface.');
-      dom.style.cursor = 'crosshair';
-    } else {
-      dom.style.cursor = '';
-    }
-    return enabled;
-  }
-
-  function onClick(e) {
-    if (!enabled || !scene) return;
+  function pick(e) {
     const rect = dom.getBoundingClientRect();
-    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    raycaster.setFromCamera(pointer, camera);
-
-    // Solid surfaces only: skip glass and sheer materials by name flag.
-    const targets = [];
-    scene.traverse((o) => {
-      if (o.isMesh && o.visible && o.geometry?.type !== 'Points') {
-        const skip = o.userData.measureSkip || (o.material && o.material.userData && o.material.userData.measureSkip);
-        if (!skip) targets.push(o);
-      }
-    });
-    const hits = raycaster.intersectObjects(targets, false);
-    if (!hits.length) return;
-    const p = hits[0].point.clone();
-
-    clicks.push(p);
-    if (clicks.length === 2) {
-      addMeasurement(clicks[0], clicks[1]);
-      clicks = [];
-    }
+    const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hits = ray.intersectObject(getGroup(), true);
+    // Skip glass, sheers and anything see-through.
+    return hits.find((h) => h.object.visible && !h.object.material?.transparent)?.point || null;
   }
 
-  function addMeasurement(a, b) {
-    const dist = a.distanceTo(b);
-    const mat = new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true });
-    const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
-    const line = new THREE.Line(geo, mat);
-    line.renderOrder = 5;
-
-    const dotGeo = new THREE.SphereGeometry(0.02, 8, 6);
-    const dotMat = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
-    const dotA = new THREE.Mesh(dotGeo, dotMat);
-    const dotB = new THREE.Mesh(dotGeo, dotMat.clone());
-    dotA.position.copy(a);
-    dotB.position.copy(b);
-    dotA.renderOrder = dotB.renderOrder = 6;
-
-    overlay.add(line, dotA, dotB);
-
+  const onDown = (e) => {
+    downAt = { x: e.clientX, y: e.clientY };
+  };
+  const onUp = (e) => {
+    if (!on || !downAt) return;
+    const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+    downAt = null;
+    if (moved > 5) return; // that was a drag to look around
+    const p = pick(e);
+    if (!p) return;
+    if (!first) {
+      first = { p: p.clone(), dot: dot(p) };
+      toast('Now click the second point.');
+      return;
+    }
+    const a = first.p;
+    const b = p.clone();
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), lineMat);
+    line.renderOrder = 10;
+    scene.add(line);
     const el = document.createElement('div');
     el.className = 'measure-label';
-    el.textContent = fmt(dist);
-    labelLayer.appendChild(el);
+    const d = a.distanceTo(b);
+    el.textContent = fmt(d);
+    document.body.appendChild(el);
+    items.push({ a, b, line, dots: [first.dot, dot(b)], el, d });
+    first = null;
+    onChange && onChange(list());
+  };
+  const onKey = (e) => {
+    const t = e.target.tagName;
+    if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
+    if (e.key.toLowerCase() === 'm') toggle();
+  };
 
-    measurements.push({ a, b, line, dotA, dotB, el, dist });
-    if (onList) onList(measurements);
+  function list() {
+    return items.map((it) => fmt(it.d));
   }
 
-  function fmt(d) {
-    return d < 1 ? `${Math.round(d * 100)} cm` : `${d.toFixed(2)} m`;
+  function toggle(v = !on) {
+    on = v;
+    if (!on && first) {
+      scene.remove(first.dot);
+      first = null;
+    }
+    document.body.classList.toggle('measuring', on);
+    if (on) toast('📏 Measure: click two points on the floor, a wall or furniture.');
+    onChange && onChange(list());
   }
 
   function clear() {
-    for (const m of measurements) {
-      overlay.remove(m.line, m.dotA, m.dotB);
-      m.line.geometry.dispose();
-      m.el.remove();
+    for (const it of items) {
+      scene.remove(it.line, ...it.dots);
+      it.el.remove();
     }
-    measurements.length = 0;
-    clicks = [];
-    if (onList) onList(measurements);
+    items.length = 0;
+    if (first) scene.remove(first.dot);
+    first = null;
+    onChange && onChange(list());
   }
 
+  // Keep labels on the middle of their line.
   const v = new THREE.Vector3();
-
   function update() {
-    // Labels track the midpoint of each measurement in screen space.
-    for (const m of measurements) {
-      v.copy(m.a).add(m.b).multiplyScalar(0.5).project(camera);
-      if (v.z > 1) {
-        m.el.style.display = 'none';
-      } else {
-        m.el.style.display = '';
-        m.el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
-        m.el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+    for (const it of items) {
+      v.copy(it.a).add(it.b).multiplyScalar(0.5).project(camera);
+      const visible = v.z < 1;
+      it.el.style.display = visible ? 'block' : 'none';
+      if (visible) {
+        it.el.style.left = `${((v.x + 1) / 2) * window.innerWidth}px`;
+        it.el.style.top = `${((1 - v.y) / 2) * window.innerHeight}px`;
       }
     }
   }
 
-  const onKeyDown = (e) => {
-    const t = e.target.tagName;
-    if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
-    if (e.key === 'm' || e.key === 'M') toggle();
-  };
-
-  function attach() {
-    dom.addEventListener('click', onClick);
-    window.addEventListener('keydown', onKeyDown);
-  }
-  function detach() {
-    dom.removeEventListener('click', onClick);
-    window.removeEventListener('keydown', onKeyDown);
-    dom.style.cursor = '';
-  }
-
   return {
-    overlay,
-    labelLayer,
-    setScene,
+    attach() {
+      dom.addEventListener('pointerdown', onDown);
+      dom.addEventListener('pointerup', onUp);
+      window.addEventListener('keydown', onKey);
+    },
+    detach() {
+      dom.removeEventListener('pointerdown', onDown);
+      dom.removeEventListener('pointerup', onUp);
+      window.removeEventListener('keydown', onKey);
+      toggle(false);
+      clear();
+    },
     toggle,
-    get enabled() { return enabled; },
     clear,
-    measurements,
     update,
-    attach,
-    detach,
+    get on() { return on; },
+    list,
   };
 }

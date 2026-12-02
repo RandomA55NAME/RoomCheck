@@ -32,8 +32,18 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
   let lastX = 0;
   let lastY = 0;
 
+  // While paused (photo spot view) the camera is left alone; the first user
+  // input calls onUserMove so the stage can exit the photo view.
+  let paused = false;
+  let onUserMove = null;
+  let onTight = null; // called when the body is blocked where a standing person would fit
+  const userInput = () => {
+    if (paused && onUserMove) onUserMove();
+  };
+
   const onStart = (e) => {
     dragging = true;
+    userInput();
     lastX = e.clientX;
     lastY = e.clientY;
     // Blurring focused inputs keeps the keys working for walking.
@@ -80,22 +90,24 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
     // Don't hijack typing in inputs.
     const t = e.target.tagName;
     if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
-    keys.add(e.key.toLowerCase());
+    const k = e.key.toLowerCase();
+    keys.add(k);
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) userInput();
   };
   const onKeyUp = (e) => {
     keys.delete(e.key.toLowerCase());
   };
 
-  function collides(x, z) {
+  function collides(x, z, r = body) {
     // Room bounds.
-    if (x < body || x > W - body || z < body || z > L - body) return true;
+    if (x < r || x > W - r || z < r || z > L - r) return true;
     // Obstacle rectangles (inflated by the body radius).
     for (const o of obstacles) {
       if (
-        x > o.x0 - body &&
-        x < o.x1 + body &&
-        z > o.z0 - body &&
-        z < o.z1 + body
+        x > o.x0 - r &&
+        x < o.x1 + r &&
+        z > o.z0 - r &&
+        z < o.z1 + r
       ) {
         return true;
       }
@@ -104,7 +116,7 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
   }
 
   // Virtual key state also fed by the on-screen pad.
-  const padKeys = { fwd: false, back: false, left: false, right: false };
+  const padKeys = { fwd: false, back: false, left: false, right: false, turnL: false, turnR: false };
 
   function moveIntent(dt) {
     const run = keys.has('shift');
@@ -139,6 +151,8 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
     // Arrow left/right turn (only when not used for walking).
     if (keys.has('arrowleft') && !padKeys.left) yaw += TURN * dt;
     if (keys.has('arrowright') && !padKeys.right) yaw -= TURN * dt;
+    if (padKeys.turnL) yaw += TURN * dt;
+    if (padKeys.turnR) yaw -= TURN * dt;
 
     // Double-click goal walk-in.
     if (hasGoal) {
@@ -160,12 +174,17 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
   }
 
   function update(dt) {
+    if (paused) return; // photo view owns the camera
     // dt is already capped by the caller at 0.1 s.
     const { dx, dz } = moveIntent(dt);
 
     // Slide along walls: test each axis separately.
-    if (dx !== 0 && !collides(pos.x + dx, pos.y)) pos.x += dx;
-    if (dz !== 0 && !collides(pos.x, pos.y + dz)) pos.y += dz;
+    const bx = dx !== 0 && collides(pos.x + dx, pos.y);
+    const bz = dz !== 0 && collides(pos.x, pos.y + dz);
+    if (dx !== 0 && !bx) pos.x += dx;
+    if (dz !== 0 && !bz) pos.y += dz;
+    // Blocked as a wider viewer (wheelchair) where a standing adult would fit?
+    if ((bx || bz) && body > BODY && onTight && !collides(pos.x + dx, pos.y + dz, BODY)) onTight();
 
     camera.position.set(pos.x, eye, pos.y);
     camera.rotation.set(pitch, yaw, 0);
@@ -221,6 +240,11 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
     setViewer,
     collides,
     get pitch() { return pitch; },
+    get eye() { return eye; },
+    get radius() { return body; },
+    setPaused(v) { paused = v; },
+    set onUserMove(fn) { onUserMove = fn; },
+    set onTight(fn) { onTight = fn; },
     attach,
     detach,
     setFloor,
@@ -230,7 +254,7 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
 }
 
 // On-screen walk pad (▲ ▼ ↶ ↷), bottom right next to the minimap.
-export function createWalkPad({ onReset }) {
+export function createWalkPad({ onReset, keys }) {
   const pad = document.createElement('div');
   pad.className = 'walk-pad';
 
@@ -243,7 +267,8 @@ export function createWalkPad({ onReset }) {
     { icon: '▶', key: 'right', title: 'Step right' },
   ];
 
-  const state = { turnL: false, turnR: false, fwd: false, back: false, left: false, right: false };
+  // Writes straight into the walker's padKeys so the buttons really move you.
+  const state = keys || { turnL: false, turnR: false, fwd: false, back: false, left: false, right: false };
 
   for (const b of buttons) {
     const el = document.createElement('button');

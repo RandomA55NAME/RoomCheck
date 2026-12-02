@@ -9,6 +9,7 @@ import { createBookingWidget, guestCount, onStayChange } from './booking.js';
 export const VIEWERS = {
   stand: { label: 'Standing adult (eye 1.60 m)', eye: 1.6, r: 0.22 },
   wheel: { label: 'Wheelchair user (eye 1.20 m, 0.72 m wide)', eye: 1.2, r: 0.36 },
+  child: { label: 'Child (eye 1.05 m)', eye: 1.05, r: 0.18 },
 };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -25,7 +26,10 @@ export function createRoomPanel({ toast, actions }) {
   let current = null; // { hotel, room, ctx }
   let viewer = 'stand';
   let sheersOpen = false;
-  let measurements = []; // [{text}] from the measure tool
+  let routes = null; // { Bathroom: true, … } for the wheelchair
+  let measures = [];
+  let measuring = false;
+  let spotsOn = true;
 
   function fitsHtml(room) {
     const n = guestCount();
@@ -53,14 +57,15 @@ export function createRoomPanel({ toast, actions }) {
       ${room.photos?.length ? `<div class="rp-label">Listing photos</div><div class="rp-thumbs">${room.photos.map((p, i) => `<img src="assets/${esc(p)}" alt="Listing photo ${i + 1}" data-i="${i}">`).join('')}</div>` : ''}
       <label class="rp-label" for="rp-viewer">View as</label>
       <select id="rp-viewer">${Object.entries(VIEWERS).map(([k, v]) => `<option value="${k}"${k === viewer ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select>
+      <div class="rp-routes"></div>
       <div class="rp-buttons">
-        <button type="button" data-a="measure">📏 Measure (M)</button>
+        <button type="button" data-a="measure" class="${measuring ? 'on' : ''}">📏 ${measuring ? 'Measuring…' : 'Measure'}</button>
         <button type="button" data-a="door">🚪 Back to door</button>
         <button type="button" data-a="window">🪟 Go to window</button>
         <button type="button" data-a="sheers">${sheersOpen ? '🌫 Close sheers' : '🌤 Open sheers'}</button>
-        <button type="button" data-a="spots" class="wide">📷 Photo spots</button>
+        <button type="button" data-a="spots" class="wide ${spotsOn ? 'on' : ''}">📷 Photo spots ${spotsOn ? 'shown' : 'hidden'}</button>
       </div>
-      ${measurements.length ? `<div class="rp-label">Measurements</div><div class="rp-measure">${measurements.map((m, i) => `<div class="rp-measure-row"><span>${i + 1}.</span><b>${esc(m.text)}</b></div>`).join('')}<button type="button" data-a="clearMeasure">clear</button></div>` : ''}
+      <div class="rp-measures"></div>
       ${others.length ? `<div class="rp-label">Compare other rooms here</div><div class="rp-swap">${others.map((r) => `<button type="button" data-room="${r.key}">${esc(r.name)} · ${esc(r.listedSize)}</button>`).join('')}</div>` : ''}
       <div class="rp-booking"></div>
     `;
@@ -69,7 +74,10 @@ export function createRoomPanel({ toast, actions }) {
       viewer = e.target.value;
       actions.viewer?.(VIEWERS[viewer]);
       e.target.blur();
+      renderRoutes();
     });
+    renderRoutes();
+    renderMeasures();
     el.querySelectorAll('[data-a]').forEach((b) =>
       b.addEventListener('click', () => {
         const a = b.dataset.a;
@@ -81,7 +89,12 @@ export function createRoomPanel({ toast, actions }) {
           sheersOpen = true;
           actions.window?.();
           render();
+        } else if (a === 'spots') {
+          spotsOn = actions.spots();
+          b.textContent = `📷 Photo spots ${spotsOn ? 'shown' : 'hidden'}`;
+          b.classList.toggle('on', spotsOn);
         } else if (actions[a]) actions[a]();
+
       })
     );
     el.querySelectorAll('[data-room]').forEach((b) =>
@@ -90,6 +103,28 @@ export function createRoomPanel({ toast, actions }) {
     el.querySelectorAll('.rp-thumbs img').forEach((img) =>
       img.addEventListener('click', () => (actions.photo ? actions.photo(+img.dataset.i) : window.open(img.src, '_blank')))
     );
+  }
+
+  // Wheelchair route line (only shown in wheelchair view).
+  function renderRoutes() {
+    const box = el.querySelector('.rp-routes');
+    if (!box) return;
+    if (viewer !== 'wheel' || !routes) {
+      box.innerHTML = '';
+      return;
+    }
+    const parts = Object.entries(routes).map(([k, ok]) => `<b class="${ok ? 'yes' : 'no'}">${esc(k)} ${ok ? '✓' : '✗'}</b>`);
+    box.innerHTML = `<div class="rp-note ${Object.values(routes).every(Boolean) ? 'ok' : 'warn'}">♿ Wheelchair route from the door (0.72 m wide): ${parts.join(' ')}</div>`;
+  }
+
+  // Measurements list with a clear button.
+  function renderMeasures() {
+    const box = el.querySelector('.rp-measures');
+    if (!box) return;
+    box.innerHTML = measures.length
+      ? `<div class="rp-label">Measurements <button type="button" class="rp-clear">clear</button></div><div class="rp-mlist">${measures.map((m) => `<span>${esc(m)}</span>`).join('')}</div>`
+      : '';
+    box.querySelector('.rp-clear')?.addEventListener('click', () => actions.clearMeasures?.());
   }
 
   // Keep the fits note in sync with the guest count.
@@ -116,15 +151,21 @@ export function createRoomPanel({ toast, actions }) {
     get viewer() {
       return VIEWERS[viewer];
     },
-    // Called by the measure tool with its current measurement list.
-    showMeasurements(list) {
-      measurements = (list || []).map((m) => ({
-        text: m.dist < 1 ? `${Math.round(m.dist * 100)} cm` : `${m.dist.toFixed(2)} m`,
-      }));
-      render();
+    setRoutes(r) {
+      routes = r;
+      renderRoutes();
     },
-    refresh() {
-      render();
+    setMeasures(list, on) {
+      measures = list;
+      if (on !== measuring) {
+        measuring = on;
+        const b = el.querySelector('[data-a="measure"]');
+        if (b) {
+          b.textContent = `📏 ${on ? 'Measuring…' : 'Measure'}`;
+          b.classList.toggle('on', on);
+        }
+      }
+      renderMeasures();
     },
   };
 }
