@@ -10,7 +10,7 @@ import { createTween, easeInOutCubic } from '../tween.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-export function createPhotoSpots({ camera, walk: getWalk, toast, normalFov }) {
+export function createPhotoSpots({ camera, walk: getWalk, toast, normalFov, onBeforeGo }) {
   let ctx = null;
   let markers = [];
   let visible = true;
@@ -65,6 +65,7 @@ export function createPhotoSpots({ camera, walk: getWalk, toast, normalFov }) {
 
   function go(s) {
     if (!s) return;
+    if (onBeforeGo) onBeforeGo(); // e.g. stop the auto tour
     exit(true);
     const walk = getWalk();
     walk.setPaused(true);

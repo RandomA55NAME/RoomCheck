@@ -7,7 +7,7 @@
 import { rooms } from '../data/rooms.js';
 import { createBookingWidget, roomBadge, onStayChange } from './booking.js';
 
-export function createHotelCard({ onSelectRoom, toast }) {
+export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
   let cardEl = null;
   let currentHotel = null;
   let unsubscribe = null;
@@ -107,15 +107,13 @@ export function createHotelCard({ onSelectRoom, toast }) {
       cardEl.appendChild(note);
     }
 
-    // Compare floor plans (hotels with 2+ room types; built later).
+    // Compare floor plans (hotels with 2+ room types).
     if (hotel.roomTypes.length >= 2) {
       const compare = document.createElement('button');
       compare.type = 'button';
       compare.className = 'hotel-card-compare';
       compare.textContent = '🗺 Compare all floor plans at the same scale';
-      compare.addEventListener('click', () => {
-        // Placeholder — the compare view is built in a later step.
-      });
+      compare.addEventListener('click', () => onComparePlans && onComparePlans(hotel));
       cardEl.appendChild(compare);
     }
 

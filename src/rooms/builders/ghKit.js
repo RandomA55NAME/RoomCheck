@@ -242,6 +242,7 @@ export function mirrorRoom(ctx) {
     d.cx = d.axis === 'z' ? W - d.hinge.position.x : W - (d.from + d.to) / 2;
   }
   if (ctx.labels) ctx.labels = ctx.labels.map(([t, x, z]) => [t, W - x, z]);
+  if (ctx.tour) ctx.tour = ctx.tour.map(([t, x, z]) => [t, W - x, z]);
   if (ctx.start) ctx.start = { x: W - ctx.start.x, z: ctx.start.z, yaw: -ctx.start.yaw };
   if (ctx.targets) {
     ctx.targets = Object.fromEntries(Object.entries(ctx.targets).map(([k, f]) => [k, (x, z, c) => f(W - x, z, c)]));

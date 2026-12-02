@@ -940,3 +940,43 @@ body.measuring #scene { cursor: crosshair; }
   background: rgba(255,255,255,.04); color: var(--text-dim); font: inherit; font-size: 12px; cursor: pointer;
 }
 .rp-beds button.on { color: var(--text); border-color: var(--accent); background: rgba(110,168,255,.18); }
+
+/* ---------------------------------------------- extra tools (step 16) */
+.floor-label {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 2px 8px;
+  border-radius: 6px;
+  font: 700 12px Inter, sans-serif;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 11;
+}
+.floor-label.dim { background: rgba(10, 30, 40, 0.75); color: #8be9fd; border: 1px solid rgba(139, 233, 253, 0.5); }
+.floor-label.mine { background: rgba(40, 24, 8, 0.8); color: #ffc078; border: 1px solid rgba(255, 169, 77, 0.6); }
+.rp-mine-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 6px; font-size: 12px; color: var(--text-dim); }
+.rp-mine-row input {
+  width: 58px; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--panel-border);
+  background: rgba(255,255,255,.06); color: var(--text); font: inherit;
+}
+.rp-mine b { color: #ffc078; }
+
+.plan-modal {
+  position: fixed; inset: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(5, 7, 10, 0.6); backdrop-filter: blur(4px);
+}
+.plan-box {
+  max-width: min(96vw, 1260px); max-height: 92vh; overflow: auto;
+  padding: 14px 18px 12px; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--panel-border); color: var(--text);
+}
+.plan-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.plan-close { background: none; border: 1px solid var(--panel-border); color: var(--text); border-radius: 8px; padding: 4px 9px; cursor: pointer; }
+.plan-body { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; justify-content: center; }
+.plan-body figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.plan-body canvas { cursor: pointer; border-radius: 6px; }
+.plan-body canvas:hover { outline: 2px solid var(--accent); }
+.plan-body b { font-size: 13px; }
+.plan-body span { font-size: 11px; color: var(--text-dim); }
+.plan-foot { margin-top: 10px; font-size: 11px; color: var(--text-dim); text-align: center; }

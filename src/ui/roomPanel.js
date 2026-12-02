@@ -30,6 +30,9 @@ export function createRoomPanel({ toast, actions }) {
   let measures = [];
   let measuring = false;
   let spotsOn = true;
+  let touring = false;
+  let gridOn = false;
+  let mineOn = false;
 
   function fitsHtml(room) {
     const n = guestCount();
@@ -65,7 +68,13 @@ export function createRoomPanel({ toast, actions }) {
         <button type="button" data-a="window">🪟 Go to window</button>
         <button type="button" data-a="sheers">${sheersOpen ? '🌫 Close sheers' : '🌤 Open sheers'}</button>
         <button type="button" data-a="spots" class="wide ${spotsOn ? 'on' : ''}">📷 Photo spots ${spotsOn ? 'shown' : 'hidden'}</button>
+        <button type="button" data-a="tour" class="${touring ? 'on' : ''}">${touring ? '⏹ Stop tour' : '▶ Auto tour'}</button>
+        <button type="button" data-a="grid" class="${gridOn ? 'on' : ''}">📐 1 m grid</button>
+        <button type="button" data-a="mine" class="${mineOn ? 'on' : ''}">🏠 Vs my room</button>
+        <button type="button" data-a="link">🔗 Copy room link</button>
+        ${hotel.roomTypes.length >= 2 ? '<button type="button" data-a="plans" class="wide">🗺 All floor plans (same scale)</button>' : ''}
       </div>
+      <div class="rp-mine"></div>
       <div class="rp-measures"></div>
       ${others.length ? `<div class="rp-label">Compare other rooms here</div><div class="rp-swap">${others.map((r) => `<button type="button" data-room="${r.key}">${esc(r.name)} · ${esc(r.listedSize)}</button>`).join('')}</div>` : ''}
       <div class="rp-booking"></div>
@@ -79,6 +88,7 @@ export function createRoomPanel({ toast, actions }) {
     });
     renderRoutes();
     renderMeasures();
+    renderMine();
     el.querySelectorAll('[data-a]').forEach((b) =>
       b.addEventListener('click', () => {
         const a = b.dataset.a;
@@ -90,6 +100,17 @@ export function createRoomPanel({ toast, actions }) {
           sheersOpen = true;
           actions.window?.();
           render();
+        } else if (a === 'tour') {
+          touring = !!actions.tour?.();
+          b.textContent = touring ? '⏹ Stop tour' : '▶ Auto tour';
+          b.classList.toggle('on', touring);
+        } else if (a === 'grid') {
+          gridOn = !!actions.grid?.();
+          b.classList.toggle('on', gridOn);
+        } else if (a === 'mine') {
+          mineOn = !!actions.mine?.();
+          b.classList.toggle('on', mineOn);
+          renderMine();
         } else if (a === 'spots') {
           spotsOn = actions.spots();
           b.textContent = `📷 Photo spots ${spotsOn ? 'shown' : 'hidden'}`;
@@ -119,6 +140,34 @@ export function createRoomPanel({ toast, actions }) {
     }
     const parts = Object.entries(routes).map(([k, ok]) => `<b class="${ok ? 'yes' : 'no'}">${esc(k)} ${ok ? '✓' : '✗'}</b>`);
     box.innerHTML = `<div class="rp-note ${Object.values(routes).every(Boolean) ? 'ok' : 'warn'}">♿ Wheelchair route from the door (0.72 m wide): ${parts.join(' ')}</div>`;
+  }
+
+  // "Vs my room": your room's size + how this floor compares.
+  function renderMine() {
+    const box = el.querySelector('.rp-mine');
+    if (!box) return;
+    if (!mineOn || !current) {
+      box.innerHTML = '';
+      return;
+    }
+    const m = actions.getMine?.() || { w: 3.5, l: 4.0 };
+    const ratio = (current.ctx.W * current.ctx.L) / (m.w * m.l);
+    box.innerHTML = `
+      <div class="rp-mine-row">My room at home
+        <input type="number" min="1" max="30" step="0.1" value="${m.w}" aria-label="Your room width (m)"> ×
+        <input type="number" min="1" max="30" step="0.1" value="${m.l}" aria-label="Your room length (m)"> m</div>
+      <div class="rp-note ok">🟧 This room's floor is <b>${ratio.toFixed(1)}×</b> yours (orange outline on the floor).</div>`;
+    const [wi, li] = box.querySelectorAll('input');
+    const changed = () => {
+      if (actions.mineSize?.(parseFloat(wi.value), parseFloat(li.value))) {
+        const r = (current.ctx.W * current.ctx.L) / (parseFloat(wi.value) * parseFloat(li.value));
+        box.querySelector('b').textContent = `${r.toFixed(1)}×`;
+      }
+    };
+    wi.addEventListener('change', changed);
+    li.addEventListener('change', changed);
+    // Typing numbers shouldn't walk you around (WASD).
+    for (const i of [wi, li]) i.addEventListener('keydown', (e) => e.stopPropagation());
   }
 
   // Measurements list with a clear button.
@@ -154,6 +203,14 @@ export function createRoomPanel({ toast, actions }) {
     },
     get viewer() {
       return VIEWERS[viewer];
+    },
+    setTour(on) {
+      touring = on;
+      const b = el.querySelector('[data-a="tour"]');
+      if (b) {
+        b.textContent = on ? '⏹ Stop tour' : '▶ Auto tour';
+        b.classList.toggle('on', on);
+      }
     },
     setRoutes(r) {
       routes = r;

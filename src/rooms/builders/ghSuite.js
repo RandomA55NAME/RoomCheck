@@ -95,6 +95,8 @@ export function buildGhSuite() {
 
   ctx.labels = [['BED', 2.4, 3.1], ['BATH', 1.6, 7.6], ['LIVING', 5.6, 6.9], ['KITCHEN', 6.2, 0.9], ['DESK', 4.0, 3.0], ['ENTRY', 4.45, 0.4]];
   ctx.start = { x: 4.45, z: 0.6, yaw: Math.PI };
+  // Auto tour stops: [name, x, z].
+  ctx.tour = [['Kitchenette', 6.2, 0.9], ['Desk', 4.0, 3.0], ['Living room', 5.6, 6.8], ['Bedroom', 1.6, 3.1], ['Bathtub by the window', 1.6, 7.9]];
   ctx.targets = {
     Bathroom: (x, z) => x < 3.5 && z > 6.1,
     Bedside: (x, z, c) => x > 1.7 && x < 3.1 && c.bedZones.some(([a, b]) => z > a && z < b),

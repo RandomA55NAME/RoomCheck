@@ -111,6 +111,16 @@ export function buildGhExecSuite() {
   // Labels, start and targets in this plan; mirrorRoom() flips them.
   ctx.labels = [['BED', 2.35, 4.7], ['BATH', 2.2, 1.8], ['LIVING', 6.4, 6.6], ['DESK', 5.6, 9.3], ['TV', 4.3, 6.4], ['ENTRY', 5.6, 0.4]];
   ctx.start = { x: 5.6, z: 0.6, yaw: Math.PI };
+  // Auto tour stops: [name, x, z] (mirrored with the room).
+  ctx.tour = [
+    ['Wardrobe & coffee', 7.2, 1.7],
+    ['Bathroom (side door from the foyer)', 2.3, 1.8],
+    ['Living room', 6.0, 5.2],
+    ['Sea-view desk', 5.6, 8.6],
+    ['Bedroom', 2.35, 6.6],
+    ['Glass wall into the bathroom', 0.5, 4.4],
+    ['Window', 1.9, 9.2],
+  ];
   ctx.targets = {
     Bathroom: (x, z) => x < 3.9 && z < 3.5,
     Bedside: (x, z, c) => z > c.bedZones[0][0] && z < c.bedZones[0][1] && c.bedX.some(([a, b]) => x > a && x < b),

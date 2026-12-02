@@ -7,32 +7,17 @@
 
 import * as THREE from 'three';
 import { buildTestRoom } from './rooms/builders/test.js';
-import { buildJwKing } from './rooms/builders/jwKing.js';
-import { buildJwTwin } from './rooms/builders/jwTwin.js';
-import { buildJwStudio } from './rooms/builders/jwStudio.js';
-import { buildMea1br } from './rooms/builders/mea1br.js';
-import { buildGhDeluxe, buildGhExec } from './rooms/builders/ghStd.js';
-import { buildGhSuite } from './rooms/builders/ghSuite.js';
-import { buildGhExecSuite } from './rooms/builders/ghExecSuite.js';
+import { BUILDERS } from './rooms/builders/index.js';
 import { createWalk, createWalkPad } from './rooms/walk.js';
 import { createMinimap } from './rooms/minimap.js';
 import { createPhotoSpots } from './rooms/photoSpots.js';
 import { createMeasure } from './rooms/measure.js';
 import { wheelchairRoutes } from './rooms/wheelchair.js';
+import { createTour } from './rooms/tour.js';
+import { createExtras } from './rooms/extras.js';
 import { createRoomPanel } from './ui/roomPanel.js';
 import { isDayMode, onDayNight } from './ui/dayNight.js';
 
-// Room key → builder. Rooms without a builder yet show the test room.
-const BUILDERS = {
-  jwKing: buildJwKing,
-  jwTwin: buildJwTwin,
-  jwStudio: buildJwStudio,
-  mea1br: buildMea1br,
-  ghDeluxe: buildGhDeluxe,
-  ghExec: buildGhExec,
-  ghSuite: buildGhSuite,
-  ghExecSuite: buildGhExecSuite,
-};
 // Chosen bed setup per room type that has bedOptions (King / Twin).
 const bedChoice = {};
 
@@ -42,7 +27,7 @@ const VIEW_FILES = {
   sea: { day: 'assets/view_sea_day.jpg', night: 'assets/view_sea_night.jpg' },
 };
 
-export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHotel, getRoom, onSwitchRoom }) {
+export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHotel, getRoom, onSwitchRoom, onOpenPlans }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd4ff); // until the view photo loads
 
@@ -114,8 +99,24 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   const hud = document.createElement('div');
   hud.className = 'room-hud';
 
+  // Sheers slide open to one side (and back) over ~0.9 s.
+  let sheerK = 0; // 0 closed … 1 open
+  let sheerTarget = 0;
   function setSheers(open) {
-    for (const s of ctx.sheers) s.visible = !open;
+    sheerTarget = open ? 1 : 0;
+  }
+  const sheerDir = new THREE.Vector3();
+  function applySheers() {
+    if (!ctx) return;
+    const e = sheerK * sheerK * (3 - 2 * sheerK); // smoothstep
+    const sx = 1 - 0.86 * e;
+    for (const m of ctx.sheers) {
+      if (!m.userData.base) m.userData.base = m.position.clone();
+      const w = m.geometry.parameters.width;
+      sheerDir.set(1, 0, 0).applyEuler(m.rotation); // the sheer's own width direction
+      m.scale.x = sx;
+      m.position.copy(m.userData.base).addScaledVector(sheerDir, (-w / 2) * (1 - sx));
+    }
   }
 
   // Nearest free spot in front of a window, facing it.
@@ -140,7 +141,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   }
 
   // Photo spots + tape measure.
-  const spots = createPhotoSpots({ camera, walk: () => walk, toast, normalFov: NORMAL_FOV });
+  const spots = createPhotoSpots({ camera, walk: () => walk, toast, normalFov: NORMAL_FOV, onBeforeGo: () => tour.stop() });
   const measure = createMeasure({
     scene,
     camera,
@@ -150,6 +151,27 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     onChange: (list) => panel.setMeasures(list, measure.on),
   });
   let lastTight = 0;
+
+  // Auto tour + floor extras (1 m grid, vs my room).
+  const tour = createTour({
+    camera,
+    getWalk: () => walk,
+    getCtx: () => ctx,
+    toast,
+    onChange: (on) => panel.setTour(on),
+  });
+  const extras = createExtras({ scene, camera });
+
+  function copyLink() {
+    const url = window.location.href;
+    const ok = () => toast('Room link copied — it opens straight into this room.');
+    const bad = () => toast(`Copy this link: ${url}`);
+    try {
+      navigator.clipboard.writeText(url).then(ok, bad);
+    } catch (e) {
+      bad();
+    }
+  }
 
   const panel = createRoomPanel({
     toast,
@@ -166,9 +188,20 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       },
       switchRoom: (room) => onSwitchRoom && onSwitchRoom(room),
       measure: () => measure.toggle(),
+      tour: () => {
+        spots.exit(true);
+        return tour.toggle();
+      },
+      grid: () => extras.toggleGrid(),
+      mine: () => extras.toggleMine(),
+      mineSize: (w, l) => extras.setMine(w, l),
+      getMine: () => extras.mine,
+      link: copyLink,
+      plans: () => onOpenPlans && getHotel && onOpenPlans(getHotel()),
       clearMeasures: () => measure.clear(),
       spots: () => spots.toggle(),
       photo: (i) => {
+        tour.stop();
         const file = getRoom && getRoom()?.photos?.[i];
         const spot = (ctx.allSpots || ctx.spots)?.find((s) => s.photo === file);
         // A photo of the other bed setup: switch the beds first.
@@ -187,6 +220,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   function switchBeds(b, { silent = false } = {}) {
     const key = getRoomKey ? getRoomKey() : '';
     if (!ctx || ctx.bed === b) return;
+    tour.stop();
     const pose = walk ? { x: walk.pos.x, z: walk.pos.y, yaw: walk.yaw, pitch: walk.pitch } : null;
     bedChoice[key] = b;
     buildRoom();
@@ -196,6 +230,8 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
 
   function buildRoom() {
     // Tear down any previous room.
+    tour.stop();
+    extras.clear();
     spots.clear();
     measure.detach();
     if (walk) walk.detach();
@@ -236,6 +272,9 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     };
     measure.attach();
     spots.build(ctx);
+    extras.build(ctx);
+    sheerK = 0;
+    sheerTarget = 0;
 
     walkPad = createWalkPad({ onReset: () => walk.reset(), keys: walk.padKeys });
     hud.replaceChildren(walkPad.el, minimap.el);
@@ -261,6 +300,8 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       buildRoom();
     },
     leave() {
+      tour.stop();
+      extras.clear();
       if (walk) walk.detach();
       hud.remove();
       spots.clear();
@@ -271,7 +312,14 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       const capped = Math.min(dt, 0.1); // steady walking speed on slow computers
       // Pressing the pad while looking at a photo goes back to walking.
       if (spots.active && walk && Object.values(walk.padKeys).some(Boolean)) spots.exit();
+      if (tour.on && walk && Object.values(walk.padKeys).some(Boolean)) tour.stop();
       if (walk) walk.update(capped);
+      tour.update(capped);
+      extras.update();
+      if (sheerK !== sheerTarget) {
+        sheerK = sheerTarget > sheerK ? Math.min(1, sheerK + capped / 0.9) : Math.max(0, sheerK - capped / 0.9);
+        applySheers();
+      }
       spots.update(capped);
       measure.update();
       if (ctx && walk) {

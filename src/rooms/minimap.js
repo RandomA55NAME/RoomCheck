@@ -56,6 +56,17 @@ export function createMinimap() {
     g.textAlign = 'center';
     for (const [text, x, z] of ctx.labels || []) g.fillText(text, X(x), Z(z) + 3);
 
+    // "Vs my room" outline (dashed orange).
+    if (ctx.mineRect) {
+      const r = ctx.mineRect;
+      g.save();
+      g.setLineDash([4, 3]);
+      g.strokeStyle = '#ffa94d';
+      g.lineWidth = 1.5;
+      g.strokeRect(X(r.x0), Z(r.z1), (r.x1 - r.x0) * s, (r.z1 - r.z0) * s);
+      g.restore();
+    }
+
     g.fillStyle = '#e8b84a';
     for (const sp of ctx.spots || []) {
       g.beginPath();

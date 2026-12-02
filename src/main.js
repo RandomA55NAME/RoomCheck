@@ -13,6 +13,10 @@ import { createPenangStage } from './city/penang.js';
 import { createRoomStage } from './roomStage.js';
 import { createHotelCard } from './ui/hotelCard.js';
 import { places } from './data/places.js';
+import { hotels } from './data/hotels.js';
+import { rooms } from './data/rooms.js';
+import { ROOM_HASH } from './rooms/builders/index.js';
+import { openPlans, closePlans } from './ui/floorPlans.js';
 import './style.css';
 
 /* ---------------------------------------------------------- renderer --- */
@@ -156,6 +160,7 @@ function makePlaceholderStage(name, bg, camY) {
 
 const hotelCard = createHotelCard({
   toast,
+  onComparePlans: (hotel) => openPlans(hotel, (room) => enterRoom(hotel, room)),
   onSelectRoom: (hotel, room) => {
     state.hotel = hotel;
     state.room = room;
@@ -164,6 +169,32 @@ const hotelCard = createHotelCard({
     toast(`${hotel.shortName} · ${room.name} — drag to look, WASD to walk.`);
   },
 });
+
+// Walk into a room type (from the floor-plan comparison or a room link).
+function enterRoom(hotel, room) {
+  state.place = places.find((p) => p.hotels.includes(hotel.key)) || state.place;
+  state.hotel = hotel;
+  state.room = room;
+  hotelCard.close();
+  if (currentStageKey === 'room') {
+    setBreadcrumb(crumbsFor('room'));
+    stages.room.enter();
+    setRoomHash();
+  } else {
+    goToStage('room');
+  }
+  toast(`${hotel.shortName} · ${room.name}`);
+}
+
+// #jw-king etc. in the address bar while you're in a room.
+function setRoomHash() {
+  const h = currentStageKey === 'room' && state.room ? ROOM_HASH[state.room.key] : '';
+  try {
+    history.replaceState(null, '', h ? `#${h}` : window.location.pathname + window.location.search);
+  } catch (e) {
+    /* history not available */
+  }
+}
 
 function selectHotel(hotel, cityStage) {
   state.hotel = hotel;
@@ -208,11 +239,13 @@ const stages = {
     getRoomKey: () => state.room?.key,
     getHotel: () => state.hotel,
     getRoom: () => state.room,
+    onOpenPlans: (hotel) => openPlans(hotel, (room) => enterRoom(hotel, room)),
     // "Compare other rooms here": switch room type without leaving the room stage.
     onSwitchRoom: (room) => {
       state.room = room;
       setBreadcrumb(crumbsFor('room'));
       stages.room.enter();
+      setRoomHash();
       toast(`${state.hotel.shortName} · ${room.name}`);
     },
   }),
@@ -266,9 +299,11 @@ async function goToStage(key, opts = {}) {
   // behind the dark cover, so the first frames render while still black and
   // the fade-in can start as soon as the fade-out completes.
   hotelCard.close();
+  closePlans();
   if (currentStage) currentStage.leave();
   currentStage = next;
   currentStageKey = key;
+  setRoomHash();
 
   // City stages resolve cityReady() a little into their intro glide — but the
   // glide itself starts on enter(), so we race it against the fade-out.
@@ -299,7 +334,23 @@ const hintEl = document.getElementById('hint');
 hintEl.textContent = 'RoomCheck — click the breadcrumb to switch stages.';
 
 hintEl.style.display = 'none';
-goToStage('globe');
+
+// Opened with a room link (#g-suite …)? Go straight into that room.
+function roomFromHash() {
+  const key = Object.keys(ROOM_HASH).find((k) => `#${ROOM_HASH[k]}` === window.location.hash);
+  const room = key && rooms.find((r) => r.key === key);
+  const hotel = room && hotels.find((h) => h.roomTypes.includes(room.key));
+  return hotel ? { hotel, room } : null;
+}
+const linked = roomFromHash();
+if (linked) {
+  state.place = places.find((p) => p.hotels.includes(linked.hotel.key)) || null;
+  state.hotel = linked.hotel;
+  state.room = linked.room;
+  goToStage('room');
+} else {
+  goToStage('globe');
+}
 
 let lastT = performance.now();
 renderer.setAnimationLoop(() => {
