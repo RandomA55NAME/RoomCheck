@@ -19,12 +19,16 @@ export function createRoomToolbar({ onTogglePad, padVisible }) {
       <b>How to use this room</b>
       <button type="button" class="room-help-close" title="Close instructions">✕</button>
     </div>
-    <ul>
-      <li><b>Drag</b> to look around · <b>W A S D</b> or arrows to walk (Shift = run).</li>
-      <li><b>Double-click the floor</b> to walk to that spot.</li>
-      <li>Gold camera markers open the <b>listing photo</b> to compare with the 3D view.</li>
-      <li>Everything is at real scale — use <b>Measure</b> in the room panel to check distances.</li>
-      <li>Press <b>N</b> to switch between day and night.</li>
+    <ul class="room-help-keys">
+      <li><span class="k">Drag</span>Look around</li>
+      <li><span class="k">W A S D</span>Walk</li>
+      <li><span class="k">↑ / ↓</span>Look up / down</li>
+      <li><span class="k">← / →</span>Turn left / right</li>
+      <li><span class="k">Double-click</span>Move to a spot</li>
+      <li><span class="k">Shift</span>Move faster</li>
+      <li><span class="k">M</span>Measure</li>
+      <li><span class="k">N</span>Day / night</li>
+      <li><span class="k">📷 Photo icon</span>Compare photo</li>
     </ul>`;
 
   function setHelp(on) {

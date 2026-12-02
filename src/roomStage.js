@@ -96,6 +96,9 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   let walk = null;
   let walkPad = null;
   let padShown = true; // walk pad visibility, kept across room rebuilds
+  // StayFit Lab layer (arrives in a later stage). The keyboard hooks check
+  // this slot so R / Esc do the right thing once the layer exists.
+  let stayfit = null;
   const minimap = createMinimap();
   // Bottom-right HUD: walk pad next to the minimap.
   const hud = document.createElement('div');
@@ -303,12 +306,30 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
 
   onDayNight(applyDayNight);
 
+  // Room-stage keys: R rotates the selected StayFit object while the StayFit
+  // Lab is open (no-op until that layer exists); Esc first cancels any
+  // unplaced StayFit preview, then falls through to the existing behaviour.
+  // Both ignore typing in form fields.
+  function onKey(e) {
+    const t = e.target.tagName;
+    if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
+    if (e.key === 'r' || e.key === 'R') {
+      if (stayfit && stayfit.on) stayfit.rotateSelected?.();
+    } else if (e.key === 'Escape') {
+      if (stayfit && stayfit.on && stayfit.cancelPreview?.()) e.preventDefault();
+    }
+  }
+  window.addEventListener('keydown', onKey);
+
   return {
     scene,
     camera,
     controls: { enabled: true, update() {} }, // walk replaces OrbitControls
     get ctx() { return ctx; },
     get walk() { return walk; },
+    // The StayFit Lab layer registers itself here (later stage).
+    set stayfit(layer) { stayfit = layer; },
+    get stayfit() { return stayfit; },
     goToWindow,
     enter() {
       buildRoom();
@@ -319,6 +340,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       if (walk) walk.detach();
       hud.remove();
       toolbar.remove();
+      window.removeEventListener('keydown', onKey);
       spots.clear();
       measure.detach();
       panel.hide();

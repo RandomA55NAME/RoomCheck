@@ -1,9 +1,11 @@
 // First-person walking for room stages. Camera at 1.60 m eye height, YXZ
-// rotation order. Drag anywhere to look (pitch clamped), WASD/arrow keys to
-// walk (Shift = run), arrow left/right turn. Collision: the body is a 0.22 m
-// circle tested against the room bounds and every obstacle rectangle, moving
-// X and Z separately so the player slides along walls. Double-clicking the
-// floor walks there smoothly. Frame time is capped at 0.1 s.
+// rotation order. Drag to look (pitch clamped to ±69° so the camera can
+// never flip), W A S D to walk (Shift = run), Up/Down arrows pitch the
+// camera only (they never move the player), Left/Right arrows turn.
+// Collision: the body is a 0.22 m circle tested against the room bounds and
+// every obstacle rectangle, moving X and Z separately so the player slides
+// along walls. Double-clicking the floor walks there smoothly. Frame time is
+// capped at 0.1 s.
 
 import * as THREE from 'three';
 
@@ -11,6 +13,8 @@ const EYE = 1.6;
 const WALK = 1.3; // m/s
 const RUN = 2.6;
 const TURN = 1.8; // rad/s (arrow keys)
+const PITCH_SPEED = 1.2; // rad/s (Up/Down arrows)
+const PITCH_MAX = 1.2; // rad ≈ ±69° — clamp so the camera can't flip
 const BODY = 0.22; // body radius (m)
 
 export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 0.6, yaw: Math.PI } }) {
@@ -92,6 +96,8 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
     if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') return;
     const k = e.key.toLowerCase();
     keys.add(k);
+    // Arrow keys navigate the room — keep them from scrolling the page.
+    if (k.startsWith('arrow')) e.preventDefault();
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) userInput();
   };
   const onKeyUp = (e) => {
@@ -126,8 +132,8 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
 
-    const fwd = keys.has('w') || keys.has('arrowup') || padKeys.fwd;
-    const back = keys.has('s') || keys.has('arrowdown') || padKeys.back;
+    const fwd = keys.has('w') || padKeys.fwd;
+    const back = keys.has('s') || padKeys.back;
     const strafeL = keys.has('a') || padKeys.left;
     const strafeR = keys.has('d') || padKeys.right;
 
@@ -148,9 +154,11 @@ export function createWalk({ camera, dom, obstacles, W, L, start = { x: 3.2, z: 
       dz -= sin * speed;
     }
 
-    // Arrow left/right turn (only when not used for walking).
-    if (keys.has('arrowleft') && !padKeys.left) yaw += TURN * dt;
-    if (keys.has('arrowright') && !padKeys.right) yaw -= TURN * dt;
+    // Arrow left/right turn; Up/Down pitch the camera only (never walking).
+    if (keys.has('arrowleft')) yaw += TURN * dt;
+    if (keys.has('arrowright')) yaw -= TURN * dt;
+    if (keys.has('arrowup')) pitch = Math.min(PITCH_MAX, pitch + PITCH_SPEED * dt);
+    if (keys.has('arrowdown')) pitch = Math.max(-PITCH_MAX, pitch - PITCH_SPEED * dt);
     if (padKeys.turnL) yaw += TURN * dt;
     if (padKeys.turnR) yaw -= TURN * dt;
 

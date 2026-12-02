@@ -858,6 +858,28 @@ body {
   color: var(--text);
 }
 
+/* Compact, aligned control list in the instructions overlay */
+.room-help .room-help-keys {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+}
+
+.room-help .room-help-keys li {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1.4;
+}
+
+.room-help .room-help-keys .k {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Room info hide/show (desktop) */
 .rp-head {
   position: relative;
