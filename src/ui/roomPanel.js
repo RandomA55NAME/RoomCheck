@@ -33,7 +33,8 @@ export function createRoomPanel({ toast, actions }) {
     hidden = v;
     el.classList.toggle('hidden', v);
     if (v) el.classList.remove('open'); // phones: ✕ closes the open sheet
-    showPill.style.display = v ? '' : 'none'; // hidden by CSS on phones
+    // The show pill appears only when ✕-hidden AND not currently lab-hidden.
+    showPill.style.display = v && !labHidden ? '' : 'none';
   }
   const showPill = document.createElement('button');
   showPill.type = 'button';
@@ -45,6 +46,7 @@ export function createRoomPanel({ toast, actions }) {
 
   let current = null; // { hotel, room, ctx }
   let hidden = false; // panel hidden via ✕ — state is kept, only the DOM hides
+  let labHidden = false; // hidden because the StayFit Lab owns the screen
   let viewer = 'stand';
   let sheersOpen = false;
   let routes = null; // { Bathroom: true, … } for the wheelchair
@@ -234,6 +236,21 @@ export function createRoomPanel({ toast, actions }) {
       toggle.remove();
       showPill.remove();
       el.classList.remove('open');
+    },
+    // StayFit Lab takes over the screen: hide the panel (DOM kept, state
+    // untouched) and restore it exactly when the Lab closes.
+    hideForLab() {
+      labHidden = true;
+      el.classList.add('lab-hidden');
+      showPill.style.display = 'none'; // the Lab owns the left column too
+      toggle.style.display = 'none';
+    },
+    unhideFromLab() {
+      labHidden = false;
+      el.classList.remove('lab-hidden');
+      toggle.style.display = '';
+      // Back to the exact pre-Lab visibility: ✕-hidden shows the pill again.
+      showPill.style.display = hidden ? '' : 'none';
     },
     get viewer() {
       return VIEWERS[viewer];

@@ -17,6 +17,8 @@ import { createTour } from './rooms/tour.js';
 import { createExtras } from './rooms/extras.js';
 import { createRoomPanel } from './ui/roomPanel.js';
 import { createRoomToolbar } from './ui/roomToolbar.js';
+import { createStayFit } from './rooms/stayfit.js';
+import { createStayFitUI } from './ui/stayfitUI.js';
 import { isDayMode, onDayNight } from './ui/dayNight.js';
 
 // Chosen bed setup per room type that has bedOptions (King / Twin).
@@ -96,8 +98,8 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   let walk = null;
   let walkPad = null;
   let padShown = true; // walk pad visibility, kept across room rebuilds
-  // StayFit Lab layer (arrives in a later stage). The keyboard hooks check
-  // this slot so R / Esc do the right thing once the layer exists.
+  // StayFit Lab layer: created below, registered in this slot so the R/Esc
+  // keyboard hooks can reach it.
   let stayfit = null;
   const minimap = createMinimap();
   // Bottom-right HUD: walk pad next to the minimap.
@@ -110,6 +112,16 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     onTogglePad: (on) => {
       padShown = on;
       if (walkPad) walkPad.el.style.display = on ? '' : 'none';
+    },
+    onStayFit: (on) => {
+      // Only usable once a room is entered (the room stage is the room).
+      if (!ctx) {
+        toast('Enter a hotel room first — StayFit works on the real 3D room.');
+        return false;
+      }
+      if (on) stayfit.open();
+      else stayfit.close();
+      return stayfit.on;
     },
   });
 
@@ -175,6 +187,85 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     onChange: (on) => panel.setTour(on),
   });
   const extras = createExtras({ scene, camera });
+
+  // StayFit Lab: simulation layer + overlay UI. Opens from the toolbar.
+  stayfit = createStayFit({ scene });
+  stayfit.onChange((state) => {
+    toolbar.syncStayFit(state.open);
+    if (state.open) {
+      toolbar.closeOthersForLab(); // lab takes over the screen
+      panel.hideForLab(); // room info panel steps aside too
+    } else {
+      panel.unhideFromLab(); // restored to its exact pre-Lab visibility
+    }
+  });
+  const stayfitUI = createStayFitUI({
+    lab: stayfit,
+    getRoom,
+    toast,
+    photoAction: {
+      // "Real Photos" tab: open the room's existing photo comparison.
+      openPhoto: (i) => panelActionPhoto(i),
+      drawPlan: (host) => drawPlanInto(host),
+    },
+  });
+  function panelActionPhoto(i) {
+    const file = getRoom && getRoom()?.photos?.[i];
+    if (!file) return;
+    const spot = (ctx.allSpots || ctx.spots)?.find((s) => s.photo === file);
+    if (spot) spots.goPhoto(file);
+    else window.open(`assets/${file}`, '_blank');
+  }
+  // Large floor plan for the Lab's "Floor Plan" tab, drawn from the same
+  // minimap data at a larger size (its own canvas; the minimap is untouched).
+  function drawPlanInto(host) {
+    if (!ctx) return;
+    host.replaceChildren();
+    const canvas = document.createElement('canvas');
+    host.appendChild(canvas);
+    const g = canvas.getContext('2d');
+    const MAXP = Math.min(window.innerWidth - 640, 520);
+    const s = Math.min(MAXP / ctx.W, 420 / ctx.L);
+    const pad = 12;
+    const w = Math.round(ctx.W * s + pad * 2);
+    const h = Math.round(ctx.L * s + pad * 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const X = (x) => pad + x * s;
+    const Z = (z) => pad + (ctx.L - z) * s;
+    g.fillStyle = '#20242d';
+    g.fillRect(X(0), Z(ctx.L), ctx.W * s, ctx.L * s);
+    for (const it of ctx.minimapItems) {
+      g.fillStyle = it.colour || '#8a8f96';
+      g.fillRect(X(it.x0), Z(it.z1), Math.max(1, (it.x1 - it.x0) * s), Math.max(1, (it.z1 - it.z0) * s));
+    }
+    g.strokeStyle = '#cfd5e0';
+    g.lineWidth = 2.5;
+    g.strokeRect(X(0), Z(ctx.L), ctx.W * s, ctx.L * s);
+    g.strokeStyle = '#6fb6ff';
+    g.lineWidth = 5;
+    g.beginPath();
+    for (const [x0, z0, x1, z1] of ctx.winLines || []) {
+      g.moveTo(X(x0), Z(z0));
+      g.lineTo(X(x1), Z(z1));
+    }
+    g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.85)';
+    g.font = '600 11px Inter, sans-serif';
+    g.textAlign = 'center';
+    for (const [text, x, z] of ctx.labels || []) g.fillText(text, X(x), Z(z) + 4);
+    // StayFit items as purple outlines.
+    g.strokeStyle = '#a78bfa';
+    g.lineWidth = 2;
+    for (const it of stayfit.state.items) {
+      const m = it.mesh;
+      g.strokeRect(X(m.position.x - it.def.w / 2), Z(m.position.z + it.def.d / 2), it.def.w * s, it.def.d * s);
+    }
+  }
 
   function copyLink() {
     const url = window.location.href;
@@ -251,6 +342,10 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     if (walk) walk.detach();
     if (ctx) scene.remove(ctx.group);
     if (walkPad) walkPad.el.remove();
+    // The StayFit overlay persists across room switches (its items are
+    // cleared with stayfit.clear() below); re-add it after any accidental
+    // teardown so panels never vanish mid-session.
+    if (!stayfitUI.root.isConnected) document.body.appendChild(stayfitUI.root);
 
     const key = getRoomKey ? getRoomKey() : 'test';
     const room = getRoom && getRoom();
@@ -287,6 +382,8 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     measure.attach();
     spots.build(ctx);
     extras.build(ctx);
+    stayfit.clear();
+    stayfit.build(ctx, walk);
     sheerK = 0;
     sheerTarget = 0;
 
@@ -327,16 +424,17 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     controls: { enabled: true, update() {} }, // walk replaces OrbitControls
     get ctx() { return ctx; },
     get walk() { return walk; },
-    // The StayFit Lab layer registers itself here (later stage).
-    set stayfit(layer) { stayfit = layer; },
-    get stayfit() { return stayfit; },
     goToWindow,
     enter() {
       buildRoom();
+      // Room entered: StayFit is usable now. Re-attach the overlay root.
+      if (!stayfitUI.root.isConnected) document.body.appendChild(stayfitUI.root);
     },
     leave() {
       tour.stop();
       extras.clear();
+      stayfit.clear();
+      stayfitUI.root.remove();
       if (walk) walk.detach();
       hud.remove();
       toolbar.remove();

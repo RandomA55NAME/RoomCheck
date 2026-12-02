@@ -938,7 +938,490 @@ body {
   .room-panel.hidden { display: none; }
 }
 
-/* ---------------------------------------------------------- saved stays */
+/* StayFit Lab owns the screen: the room info panel steps aside. */
+.room-panel.lab-hidden { display: none !important; }
+
+/* ------------------------------------------------------------ StayFit Lab */
+.stayfit {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 22;
+}
+
+.stayfit .sf-panel,
+.stayfit .sf-tabs,
+.stayfit .sf-scenarios {
+  pointer-events: auto;
+}
+
+/* Left/right columns: fixed glass cards, independently scrollable. */
+.sf-panel {
+  position: absolute;
+  top: 60px;
+  bottom: 92px;
+  width: 272px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  font-size: 12px;
+}
+
+.sf-left { left: 16px; }
+.sf-right { right: 16px; }
+
+.sf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 0;
+}
+
+.sf-head b {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.sf-close {
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  padding: 3px 8px;
+  cursor: pointer;
+}
+
+.sf-close:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.sf-left h3 {
+  margin: 8px 14px 2px;
+  font-size: 15px;
+}
+
+.sf-sub {
+  margin: 0 14px 10px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.sf-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 14px 14px;
+  scrollbar-width: thin;
+}
+
+.sf-label {
+  display: block;
+  margin: 12px 0 6px;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sf-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sf-row button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.sf-row b {
+  min-width: 20px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.sf-select {
+  width: 100%;
+  padding: 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.sf-btn {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(110, 168, 255, 0.6);
+  background: rgba(110, 168, 255, 0.18);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sf-btn:hover {
+  border-color: var(--accent);
+}
+
+.sf-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sf-seg button {
+  flex: 1 1 auto;
+  padding: 7px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sf-seg button.on {
+  border-color: rgba(110, 168, 255, 0.8);
+  background: rgba(110, 168, 255, 0.18);
+  color: var(--text);
+}
+
+.sf-belong {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sf-chip {
+  padding: 6px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.sf-chip:hover {
+  border-color: rgba(110, 168, 255, 0.6);
+  background: rgba(110, 168, 255, 0.12);
+}
+
+.sf-custom {
+  display: flex;
+  gap: 8px;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.sf-custom span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sf-custom input {
+  width: 54px;
+  padding: 5px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.sf-error {
+  display: none;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 120, 100, 0.12);
+  border: 1px solid rgba(255, 120, 100, 0.35);
+  color: #ff9d8a;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.sf-error.show {
+  display: block;
+}
+
+/* Centre view tabs */
+.sf-tabs {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.sf-tabs button {
+  padding: 6px 14px;
+  border-radius: 9px;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sf-tabs button.on {
+  background: rgba(110, 168, 255, 0.2);
+  color: var(--text);
+}
+
+/* Floor plan / photos tabs (shown over the 3D view when active) */
+.sf-plan {
+  position: absolute;
+  top: 116px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  z-index: 1;
+  line-height: 0;
+}
+
+.sf-photos {
+  position: absolute;
+  top: 116px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 640px));
+  max-height: calc(100vh - 240px);
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  scrollbar-width: thin;
+}
+
+.sf-photos img {
+  width: 160px;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid var(--panel-border);
+}
+
+.sf-photos img:hover {
+  border-color: var(--accent);
+}
+
+/* Right panel: report */
+.sf-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 10px;
+}
+
+.sf-progress-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.sf-progress-bar > div {
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(80, 200, 120, 0.85);
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.sf-progress > span {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sf-result {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sf-r-dot {
+  flex-shrink: 0;
+  width: 9px;
+  height: 9px;
+  margin-top: 4px;
+  border-radius: 50%;
+}
+
+.sf-result.ok .sf-r-dot { background: #6ecf8e; }
+.sf-result.bad .sf-r-dot { background: #ff8f7a; }
+
+.sf-result b {
+  display: block;
+  font-size: 12px;
+}
+
+.sf-result span {
+  display: block;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.sf-suggest {
+  margin-top: 12px;
+}
+
+.sf-sug {
+  margin-bottom: 6px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(255, 178, 86, 0.09);
+  border: 1px solid rgba(255, 178, 86, 0.22);
+  color: #e8c58c;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.sf-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--panel-border);
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* Bottom scenario bar */
+.sf-scenarios {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+.sf-scenarios button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.sf-scenarios button b {
+  font-size: 12px;
+}
+
+.sf-scenarios button span {
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.sf-scenarios button.on {
+  border-color: rgba(110, 168, 255, 0.8);
+  background: rgba(110, 168, 255, 0.18);
+}
+
+/* Narrow screens: columns collapse into a stacked, scrollable layout. */
+@media (max-width: 900px) {
+  .sf-panel {
+    top: 56px;
+    bottom: 128px;
+    width: min(272px, 44vw);
+  }
+  .sf-plan,
+  .sf-photos {
+    max-width: 42vw;
+    left: 50vw;
+    transform: translateX(-70%);
+  }
+  .sf-scenarios button span {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .sf-left { left: 8px; }
+  .sf-right { right: 8px; }
+  .sf-panel {
+    width: min(272px, 46vw);
+    top: 52px;
+    bottom: 84px;
+  }
+  .sf-scenarios {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    gap: 5px;
+  }
+  .sf-scenarios button b {
+    font-size: 10px;
+  }
+}
+
+
 /* Entry chip in the globe panel */
 .saved-entry {
   position: relative;

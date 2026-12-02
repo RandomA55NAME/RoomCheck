@@ -1,10 +1,11 @@
 // Room-stage toolbar (upper left, one row): Instructions (help overlay),
-// Controls (show/hide the on-screen walk pad) and StayFit Lab (placeholder —
-// the StayFit layer arrives in a later stage). The pad button starts in the
-// state the walk pad is actually in, so its first click always changes
-// something visibly.
+// Controls (show/hide the on-screen walk pad) and StayFit Lab (the room
+// simulator). Opening one panel closes the others, so only one of
+// Instructions / Controls-pad / StayFit is on screen at a time. The pad
+// button starts in the state the walk pad is actually in, so its first click
+// always changes something visibly.
 
-export function createRoomToolbar({ onTogglePad, padVisible }) {
+export function createRoomToolbar({ onTogglePad, padVisible, onStayFit }) {
   const bar = document.createElement('div');
   bar.className = 'room-toolbar';
 
@@ -35,6 +36,11 @@ export function createRoomToolbar({ onTogglePad, padVisible }) {
     helpOn = on;
     help.classList.toggle('show', on);
     helpBtn.classList.toggle('on', on);
+    // Opening Instructions closes the other tools (and vice versa).
+    if (on) {
+      if (padOn) setPad(false);
+      if (labOn && onStayFit) onStayFit(false);
+    }
   }
   let helpOn = false;
 
@@ -47,14 +53,39 @@ export function createRoomToolbar({ onTogglePad, padVisible }) {
     padOn = on;
     padBtn.classList.toggle('on', on);
     onTogglePad(on);
+    // Showing the pad closes the other panels.
+    if (on) {
+      if (helpOn) setHelpOnly(false);
+      if (labOn && onStayFit) onStayFit(false);
+    }
+  }
+  // Close the help card without re-entering setHelp's mutual-exclusion logic.
+  function setHelpOnly(on) {
+    helpOn = on;
+    help.classList.toggle('show', on);
+    helpBtn.classList.toggle('on', on);
+  }
+  // Pad off without the mutual-exclusion logic (used when the Lab takes over).
+  function setPadQuiet(on) {
+    padOn = on;
+    padBtn.classList.toggle('on', on);
+    onTogglePad(on);
   }
   const padBtn = mkBtn('✥ Controls', 'Show or hide the on-screen direction pad', () => setPad(!padOn));
   padBtn.classList.toggle('on', padOn);
 
-  // StayFit Lab: arrives in a later stage; the button states its real state.
+  // StayFit Lab: opens/closes the lab via the stage; the button mirrors the
+  // lab's real open state (onStayFit returns it).
   let labOn = false;
-  const labBtn = mkBtn('✧ StayFit Lab', 'StayFit workout layer (coming in the next stage)', () => {
-    labOn = !labOn;
+  const labBtn = mkBtn('✧ StayFit Lab', 'Open the StayFit room simulator', () => {
+    if (!labOn) {
+      // Opening the lab hides the other tools; their states stay remembered
+      // so re-toggling them brings each back.
+      if (helpOn) setHelpOnly(false);
+      if (padOn) setPad(false);
+    }
+    const on = onStayFit ? onStayFit(!labOn) : false;
+    labOn = !!on;
     labBtn.classList.toggle('on', labOn);
   });
 
@@ -80,6 +111,18 @@ export function createRoomToolbar({ onTogglePad, padVisible }) {
     },
     setHelpVisible(on) {
       setHelp(!!on);
+    },
+    // The stage calls this when the lab opens/closes by other means
+    // (its own ✕), so the button always mirrors the real state.
+    syncStayFit(on) {
+      labOn = !!on;
+      labBtn.classList.toggle('on', labOn);
+    },
+    // The stage calls this when the lab opens by any route: hide the other
+    // floating tools so the Lab owns the screen.
+    closeOthersForLab() {
+      if (helpOn) setHelpOnly(false);
+      if (padOn) setPadQuiet(false);
     },
     remove() {
       bar.remove();
