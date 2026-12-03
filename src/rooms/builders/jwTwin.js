@@ -37,15 +37,15 @@ export function buildJwTwin() {
   place(consoleTable(), xn, bathL + 0.25, 0, { collide: { x0: xn - 0.95, z0: bathL + 0.05, x1: xn + 0.95, z1: bathL + 0.45 }, plan: '#4e3d2c' }).scale.x = 1.35;
   place(tv(1.15), xn, bathL + 0.08, 0).position.y = 1.45;
 
-  // Round desk + chair by the window.
-  // (Placed so a 0.72 m wheelchair can still pass between the bed and the desk.)
-  place(deskRound(), 4.45, 3.8, 0, { collide: { w: 1.0, d: 1.0 }, plan: '#5a4a40' });
-  place(officeChair(), 4.75, 4.65, -2.78, { collide: { w: 0.55, d: 0.55 }, plan: '#222222' });
+  // Round desk (0.9 m top) + chair, clear of the curtain at the window's
+  // end, leaving a wheelchair path along the window to the beds.
+  place(deskRound(), 3.55, 4.35, 0, { collide: { w: 0.9, d: 0.9 }, plan: '#5a4a40' }).scale.set(0.82, 1, 0.82);
+  place(officeChair(), 3.55, 5.0, Math.PI, { collide: { w: 0.55, d: 0.55 }, plan: '#222222' });
 
   ctx.downlight(1.2, 4.4);
   ctx.downlight(3.4, 5.6);
 
-  ctx.labels = [['BEDS', xn, L - 1.1], ['BATH', 1.3, 1.6], ['DESK', 4.45, 3.8], ['TV', xn, bathL + 0.3], ['ENTRY', 3.85, 0.4]];
+  ctx.labels = [['BEDS', xn, L - 1.1], ['BATH', 1.3, 1.6], ['DESK', 3.55, 4.35], ['TV', xn, bathL + 0.3], ['ENTRY', 3.85, 0.4]];
   ctx.start = { x: (doorX[0] + doorX[1]) / 2, z: 0.6, yaw: Math.PI };
   ctx.windowSide = 'x';
   ctx.spots = [

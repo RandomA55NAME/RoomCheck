@@ -727,20 +727,17 @@ export function createStayFit({ scene, camera, dom, getRoomKey, getRoomDef }) {
       const desk = zoneRect('DESK');
       if (!desk) pushRemembering('Desk', 'Not identified', 'No desk marked in this room model — confirm desk availability with the hotel.');
       else {
-        // Measure on the OPEN side of the whole desk cluster: walk outward
-        // from the desk centre past any obstacles (desk, chair) and probe the
-        // first free strip — that is the space needed to pull the chair and sit.
-        const mid = centre(desk);
-        const dir = desk.z0 > (ctx.L - desk.z1) ? -1 : 1; // toward the room
-        let z = mid.z;
-        let clearance = 0;
-        for (let step = 0; step < 40 && z > 0.2 && z < ctx.L - 0.2; step++) {
-          z += 0.1 * dir;
-          if (pointClear(mid.x, z, 0.2)) { clearance = freeAround(mid.x, z, 0.7); break; }
-        }
+        // Desks sit against any wall (or free-standing), so probe all four
+        // sides and keep the most open one: that's where you pull the chair
+        // out and sit. Compare with the empty room so only YOUR items are
+        // blamed for blocking it.
+        const clearance = deskClearance(desk);
+        const baseline = deskClearance(desk, true);
         if (clearance >= 0.5) push('Desk space', 'Clear', 'Working clearance beside the desk chair is open.');
-        else if (clearance >= 0.3) push('Desk space', 'Restricted', `Only ~${clearance.toFixed(2)} m of working space beside the desk — move items away from the working side.`);
-        else push('Desk space', 'Review placement', 'The desk chair zone is blocked — keep the working side clear.');
+        else if (clearance < baseline - 0.05) {
+          if (clearance >= 0.3) push('Desk space', 'Restricted', `Your items leave only ~${clearance.toFixed(2)} m to sit at the desk — move them away from the working side.`);
+          else push('Desk space', 'Review placement', 'Your items block the desk chair — keep the working side clear.');
+        } else push('Desk space', 'Restricted', `The room's own layout leaves ~${clearance.toFixed(2)} m at the desk — tight even without your items.`);
       }
       const laptopItem = objects.find((o) => o.kind === 'laptop');
       if (!laptopItem) pushRemembering('Laptop', 'Add laptop', 'Place a laptop from the library to check desk proximity.');
@@ -904,12 +901,34 @@ export function createStayFit({ scene, camera, dom, getRoomKey, getRoomDef }) {
   }
 
   // Approximate free clearance (m) around a point in the 4 main directions.
-  function freeAround(x, z, want) {
+  function freeAround(x, z, want, ignoreItems = false) {
     let best = 0;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       let d = 0;
-      while (d < want && pointClear(x + dx * (d + 0.05), z + dz * (d + 0.05), 0.12)) d += 0.05;
+      while (d < want && pointClear(x + dx * (d + 0.05), z + dz * (d + 0.05), 0.12, ignoreItems)) d += 0.05;
       best = Math.max(best, d);
+    }
+    return best;
+  }
+
+  // Working space at a desk: from the desk centre, step out in each of the
+  // 4 directions past the desk (and its chair) to the first free spot, then
+  // measure the clear space there. Returns the best side's clearance (m).
+  function deskClearance(desk, ignoreItems = false) {
+    const mid = centre(desk);
+    let best = 0;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let x = mid.x;
+      let z = mid.z;
+      for (let step = 0; step < 25; step++) {
+        x += 0.1 * dx;
+        z += 0.1 * dz;
+        if (x < 0.2 || z < 0.2 || x > ctx.W - 0.2 || z > ctx.L - 0.2) break;
+        if (pointClear(x, z, 0.2, ignoreItems)) {
+          best = Math.max(best, freeAround(x, z, 0.7, ignoreItems));
+          break;
+        }
+      }
     }
     return best;
   }

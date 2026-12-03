@@ -20,9 +20,9 @@ export function buildGhExecSuite() {
   const P = 4.0; // bathroom+bedroom / living partition (x)
   const BZ = 3.6; // bathroom / bedroom wall (z)
   const bathDoor = [1.4, 2.2]; // from the foyer, in the partition
-  const bedDoor = [4.0, 4.9]; // from the living room, in the partition
+  const bedDoor = [4.2, 5.1]; // from the living room, in the partition
   const g0 = 0.02; // glass window in the bath/bed wall, beside the headboard
-  const g1 = 1.3;
+  const g1 = 0.9;
 
   ctx.materials.wallMat.color.set(0xe7e3dc);
   ctx.floor({ texture: 'gh_carpet.jpg', tileSize: 1.4 });
@@ -61,7 +61,7 @@ export function buildGhExecSuite() {
   ctx.downlight(3.0, 3.0);
 
   /* bedroom: headboard on the bath wall (damask + oak), window ahead */
-  const bx0 = 2.35;
+  const bx0 = 2.15; // leaves a 0.83 m walkway between the bed and the door wall
   ctx.skin('z', BZ + T / 2, bx0 - 0.6, bx0 + 0.6, 0, H, 1, 'gh_damask.jpg', 0.7);
   ctx.skin('z', BZ + T / 2, g1, bx0 - 0.6, 0, H, 1, 'gh_oak.jpg', 1.2);
   ctx.skin('z', BZ + T / 2, bx0 + 0.6, P - T / 2, 0, H, 1, 'gh_oak.jpg', 1.2);
@@ -77,8 +77,9 @@ export function buildGhExecSuite() {
   }
   ctx.bedZones = [[BZ + 0.5, BZ + 2.1]];
   ctx.bedX = [[0.2, bx0 - 1.0], [bx0 + 1.0, P - 0.1]];
-  ctx.skin('x', P - T / 2, 4.9, L, 0, H, -1, 'gh_oak.jpg', 1.2);
-  place(bench(1.3, 0.42, 0.45, GM.base), P - T / 2 - 0.22, 5.75, -Math.PI / 2, { collide: { x0: P - T / 2 - 0.43, z0: 5.1, x1: P - T / 2, z1: 6.4 }, plan: '#3a3a3e' });
+  ctx.skin('x', P - T / 2, bedDoor[1], L, 0, H, -1, 'gh_oak.jpg', 1.2);
+  // Bench past the foot of the bed, so the walkway from the door stays open.
+  place(bench(1.3, 0.42, 0.45, GM.base), P - T / 2 - 0.22, 7.05, -Math.PI / 2, { collide: { x0: P - T / 2 - 0.43, z0: 6.4, x1: P - T / 2, z1: 7.7 }, plan: '#3a3a3e' });
   place(chairBox(GM.brown), 0.75, L - 0.85, 2.45, { collide: { w: 0.8, d: 0.8 }, plan: '#8a6a4a' });
   ctx.windowZ(L, 0, P, { facing: 1 });
   ctx.downlight(1.9, 6.6);
@@ -89,7 +90,7 @@ export function buildGhExecSuite() {
   place(wardrobeTall(1.4, 2.3, 0.6, GM.oak), W - 0.3, 1.0, -Math.PI / 2, { collide: { x0: W - 0.6, z0: 0.3, x1: W, z1: 1.7 }, plan: '#bfa684' });
   place(consoleBar(0.9, 0.5, 0.85, GM.stone, GM.oak), W - 0.26, 2.4, -Math.PI / 2, { collide: { x0: W - 0.52, z0: 1.95, x1: W, z1: 2.85 }, plan: '#bfa684' });
   add(box(0.24, 0.34, 0.3, GM.black), W - 0.26, 1.04, 2.25);
-  ctx.skin('x', P + T / 2, 4.9, L, 0, H, 1, 'gh_oak.jpg', 1.2);
+  ctx.skin('x', P + T / 2, bedDoor[1], L, 0, H, 1, 'gh_oak.jpg', 1.2);
   place(bench(2.0, 0.45, 0.5, GM.oak), P + T / 2 + 0.23, 6.4, Math.PI / 2, { collide: { x0: P + T / 2, z0: 5.4, x1: P + T / 2 + 0.46, z1: 7.4 }, plan: '#bfa684' });
   place(tvPanel(1.5), P + T / 2 + 0.04, 6.4, Math.PI / 2).position.y = 1.4;
   place(sofaDeep(2.6, GM.sofaGrey), W - 0.47, 6.3, -Math.PI / 2, { collide: { x0: W - 0.92, z0: 5.0, x1: W, z1: 7.6 }, plan: '#c9c6c1' });
@@ -113,7 +114,7 @@ export function buildGhExecSuite() {
   ctx.light(6.0, 2.0, 6.3, 0.3, 2.2);
 
   // Labels, start and targets in this plan; mirrorRoom() flips them.
-  ctx.labels = [['BED', 2.35, 4.7], ['BATH', 2.2, 1.8], ['LIVING', 6.4, 6.6], ['DESK', 5.6, 9.3], ['TV', 4.3, 6.4], ['ENTRY', 5.6, 0.4]];
+  ctx.labels = [['BED', 2.15, 4.7], ['BATH', 2.2, 1.8], ['LIVING', 6.4, 6.6], ['DESK', 5.6, 9.3], ['TV', 4.3, 6.4], ['ENTRY', 5.6, 0.4]];
   ctx.start = { x: 5.6, z: 0.6, yaw: Math.PI };
   // Auto tour stops: [name, x, z] (mirrored with the room).
   ctx.tour = [
@@ -132,7 +133,7 @@ export function buildGhExecSuite() {
   };
   // Photo spots in the final (mirrored) layout.
   ctx.spots = [
-    { photo: 'g_esuite_bed.jpg', label: 'Bedroom', pos: [4.6, 1.55, 9.3], at: [6.1, 0.9, 3.6], hfov: 94, aspect: 2.17 },
+    { photo: 'g_esuite_bed.jpg', label: 'Bedroom', pos: [4.6, 1.55, 9.3], at: [6.3, 0.9, 3.6], hfov: 94, aspect: 2.17 },
     { photo: 'g_esuite_bed2.jpg', label: 'Bedroom toward the living room', pos: [7.7, 1.5, 8.7], at: [4.5, 0.9, 4.6], hfov: 94, aspect: 2.17 },
     { photo: 'g_esuite_living.jpg', label: 'Living room', pos: [3.0, 1.35, 3.2], at: [1.2, 0.9, 9.75], hfov: 94, aspect: 2.17 },
     { photo: 'g_esuite_desk.jpg', label: 'Sea-view desk', pos: [3.6, 1.35, 7.0], at: [2.2, 0.95, 9.75], hfov: 90, aspect: 2.17 },

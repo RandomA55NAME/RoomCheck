@@ -56,7 +56,7 @@ export function toast(text, ms = 3200) {
 }
 
 const STAGE_NOTES = {
-  globe: 'World map: Natural Earth',
+  globe: 'Earth imagery: NASA Blue Marble',
   city: 'Stylised neighbourhood · positions approximate',
   penang: 'Stylised neighbourhood · positions approximate',
   room: 'Layout estimated from listing photos + listed size · not an official floor plan',
