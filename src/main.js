@@ -72,6 +72,7 @@ const STAGE_NOTES = {
 const crumbBar = document.createElement('nav');
 crumbBar.className = 'breadcrumb';
 document.body.appendChild(crumbBar);
+let roomMatchController = null;
 
 function setBreadcrumb(entries) {
   // entries: [{ label, stage?, flyHotel? }] — the last one is the current location.
@@ -91,6 +92,8 @@ function setBreadcrumb(entries) {
     }
     crumbBar.appendChild(el);
   });
+  // Keep RoomMatch as a permanent action in the navigation on every stage.
+  if (roomMatchController?.launcher) crumbBar.appendChild(roomMatchController.launcher);
 }
 
 /* --------------------------------------------------------- the fade --- */
@@ -178,7 +181,9 @@ const hotelCard = createHotelCard({
 
 // RoomMatch is a standalone decision helper layered over the existing catalogue.
 // Selecting a result reuses enterRoom() and the original room-stage flow.
-createRoomMatch({ onSelectRoom: (hotel, room) => enterRoom(hotel, room) });
+roomMatchController = createRoomMatch({ onSelectRoom: (hotel, room) => enterRoom(hotel, room) });
+// The launcher is mounted into the persistent breadcrumb navigation by setBreadcrumb().
+crumbBar.appendChild(roomMatchController.launcher);
 
 // Walk into a room type (from the floor-plan comparison or a room link).
 function enterRoom(hotel, room) {

@@ -2,6 +2,7 @@
 // hotel and room catalogue. It does not alter room geometry or the stage flow.
 import { hotels } from '../data/hotels.js';
 import { rooms } from '../data/rooms.js';
+import { places } from '../data/places.js';
 
 const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const areaOf = (room) => Number.parseFloat(room.listedSize) || 0;
@@ -68,6 +69,7 @@ export function createRoomMatch({ onSelectRoom }) {
       </header>
       <div class="roommatch-content">
         <form class="roommatch-form">
+          <div class="roommatch-field"><label for="rm-city">Which city are you looking in?</label><select id="rm-city" name="city"><option value="all">All available cities</option>${places.map((place) => `<option value="${esc(place.key)}">${esc(place.name)}</option>`).join('')}</select></div>
           <div class="roommatch-field"><label for="rm-guests">How many guests?</label><input id="rm-guests" name="guests" type="number" min="1" max="16" value="2"></div>
           <div class="roommatch-field"><label for="rm-area">Minimum room size</label><select id="rm-area" name="minArea"><option value="0">No preference</option><option value="35">At least 35 m²</option><option value="40">At least 40 m²</option><option value="50">At least 50 m²</option><option value="65">At least 65 m²</option><option value="75">At least 75 m²</option></select></div>
           <fieldset class="roommatch-field"><legend>Preferred bed</legend><div class="roommatch-choice"><label><input type="radio" name="bed" value="any" checked> Any</label><label><input type="radio" name="bed" value="king"> King</label><label><input type="radio" name="bed" value="twin"> Twin</label></div></fieldset>
@@ -95,6 +97,9 @@ export function createRoomMatch({ onSelectRoom }) {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const fd = new FormData(form);
+    const selectedCity = fd.get('city') || 'all';
+    const selectedPlace = places.find((place) => place.key === selectedCity);
+    const allowedHotels = selectedPlace ? new Set(selectedPlace.hotels) : null;
     const prefs = {
       guests: Math.max(1, Math.min(16, Number(fd.get('guests')) || 1)),
       minArea: Number(fd.get('minArea')) || 0,
@@ -105,19 +110,21 @@ export function createRoomMatch({ onSelectRoom }) {
     };
     const matches = [];
     for (const hotel of hotels) {
+      if (allowedHotels && !allowedHotels.has(hotel.key)) continue;
       for (const key of hotel.roomTypes) {
         const room = rooms.find((item) => item.key === key);
         if (room) matches.push({ hotel, room, ...evidenceFor(room, prefs) });
       }
     }
     matches.sort((a, b) => Number(b.hardFit) - Number(a.hardFit) || b.score - a.score || b.area - a.area);
-    results.innerHTML = `<div class="roommatch-results-head"><strong>${matches.length} rooms compared</strong><span>Ranked by known information for your requirements</span></div>` + matches.map((item, index) => {
+    const cityLabel = selectedPlace ? selectedPlace.name : 'all available cities';
+    results.innerHTML = `<div class="roommatch-results-head"><strong>${matches.length} rooms compared</strong><span>Location: ${esc(cityLabel)} · Ranked by known information for your requirements</span></div>` + matches.map((item, index) => {
       const status = !item.hardFit ? 'Guest limit exceeded' : item.knownMisses.length ? 'Some preferences not met' : 'Matches known requirements';
       const statusClass = !item.hardFit ? 'miss' : item.knownMisses.length ? 'partial' : 'good';
       const details = item.checks.map((check) => `<li class="${check.result === true ? 'pass' : check.result === false ? 'fail' : 'unknown'}"><b>${check.result === true ? '✓' : check.result === false ? '×' : '–'} ${esc(check.label)}</b><span>${esc(check.detail)}</span></li>`).join('');
       const photo = item.room.photos?.[0] ? `assets/${encodeURIComponent(item.room.photos[0])}` : '';
       return `<article class="roommatch-card">
-        <div class="roommatch-card-top"><span class="roommatch-rank">${index + 1}</span><div class="roommatch-card-title"><strong>${esc(item.room.name)}</strong><small>${esc(item.hotel.shortName)} · ${esc(item.room.listedSize)}</small></div><div class="roommatch-score"><b>${item.score}</b><small>match</small></div></div>
+        <div class="roommatch-card-top"><span class="roommatch-rank">${index + 1}</span><div class="roommatch-card-title"><strong>${esc(item.room.name)}</strong><small>${esc(item.hotel.shortName)} · ${esc(places.find((place) => place.hotels.includes(item.hotel.key))?.name || 'City not listed')} · ${esc(item.room.listedSize)}</small></div><div class="roommatch-score"><b>${item.score}</b><small>match</small></div></div>
         ${photo ? `<img class="roommatch-photo" src="${photo}" alt="${esc(item.room.name)} room listing photo" loading="lazy">` : ''}
         <div class="roommatch-status ${statusClass}">${esc(status)}</div>
         <ul class="roommatch-checks">${details || '<li><span>No additional preferences selected.</span></li>'}</ul>

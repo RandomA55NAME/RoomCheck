@@ -2254,3 +2254,33 @@ body.day .tagline { color: #3d4652; }
 body.roommatch-open{overflow:hidden}
 @media(max-width:700px){.roommatch-launcher{top:auto;bottom:14px;left:14px;transform:none;padding:10px 13px}.roommatch-launcher:hover{transform:translateY(-1px)}.roommatch-overlay{padding:8px;align-items:end}.roommatch-dialog{max-height:94vh;border-radius:19px 19px 12px 12px}.roommatch-header{padding:18px 18px 14px}.roommatch-header h2{font-size:21px}.roommatch-content{grid-template-columns:1fr;overflow:auto}.roommatch-form{padding:16px 18px;border-right:0;border-bottom:1px solid var(--panel-border);overflow:visible}.roommatch-results{padding:15px 18px;overflow:visible}.roommatch-checks{grid-template-columns:1fr 1fr}.roommatch-results-head{flex-direction:column;gap:3px}}
 .roommatch-checks li.unknown b{color:var(--text-faint)}
+
+
+/* RoomMatch is a first-class action inside RoomCheck's existing stage navigation.
+   Keeping it in the breadcrumb prevents overlap with the logo, day/night switch,
+   or stage controls, and keeps it available on Earth, City and Room screens. */
+.breadcrumb .roommatch-launcher {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: none;
+  z-index: auto;
+  margin-left: 5px;
+  padding: 6px 11px;
+  border: 1px solid rgba(155, 131, 245, 0.42);
+  border-radius: 8px;
+  background: linear-gradient(110deg, #7966d9, #927be7);
+  color: #fff;
+  box-shadow: none;
+  font: 600 12px Inter, system-ui, sans-serif;
+}
+.breadcrumb .roommatch-launcher span { color: #fff; }
+.breadcrumb .roommatch-launcher:hover {
+  transform: none;
+  border-color: rgba(155, 131, 245, 0.9);
+  filter: brightness(1.06);
+}
+.breadcrumb .roommatch-launcher:focus-visible {
+  outline: 3px solid rgba(155, 131, 245, 0.65);
+  outline-offset: 3px;
+}

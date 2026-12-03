@@ -106,3 +106,28 @@
 .hotel-room-a11y b { font-weight: 600; }
 .hotel-room-a11y b.yes { color: var(--ok, #3fb37f); }
 .hotel-room-a11y b.no { color: var(--bad, #e0664c); }
+
+
+/* Keep the stage navigation and RoomMatch together on narrow screens.
+   Horizontal scrolling prevents the action from colliding with stage crumbs. */
+@media (max-width: 760px) {
+  .breadcrumb {
+    left: 8px;
+    right: 8px;
+    top: 52px;
+    width: auto;
+    max-width: none;
+    transform: none;
+    justify-content: flex-start;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scrollbar-width: none;
+  }
+  .breadcrumb::-webkit-scrollbar { display: none; }
+  .breadcrumb .roommatch-launcher {
+    flex: 0 0 auto;
+    margin-left: 7px;
+    padding: 6px 10px;
+  }
+}
