@@ -517,6 +517,7 @@ export function createStayFit({ scene, camera, dom, getRoomKey, getRoomDef }) {
     for (const o of objects) { group.remove(o.mesh); disposeGroup(o.mesh); }
     objects = [];
     selectedId = null;
+    checkHistory = {}; // full reset also clears the Completed ticks
     cancelPreview();
     emit();
   }
@@ -1005,6 +1006,9 @@ export function createStayFit({ scene, camera, dom, getRoomKey, getRoomDef }) {
   function build(roomCtx, walker) {
     ctx = roomCtx;
     roomDef = getRoomDef ? getRoomDef() : null;
+    // Entering a different room resets the report's check history — each
+    // room's report starts fresh (statuses like "Not tested" return).
+    checkHistory = {};
     restore();
   }
 
