@@ -40,31 +40,35 @@ export function makeRoomContext(def) {
 
   /* ------------------------------------------------------- materials --- */
 
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: 0.9 });
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0xcfc8bd, roughness: 0.85 });
-  const ceilMat = new THREE.MeshStandardMaterial({ color: 0xf2efe9, roughness: 0.95 });
-  const glassMat = new THREE.MeshStandardMaterial({
+  // Softer, warmer PBR: paint walls with a hint of sheen, satin floors,
+  // clearer glass, and slightly emissive LED strips for night glow.
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xeae5db, roughness: 0.82, metalness: 0.02 });
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0xd2cabd, roughness: 0.55, metalness: 0.05 });
+  const ceilMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.92 });
+  const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0xbfd9e8,
     transparent: true,
-    opacity: 0.18,
-    roughness: 0.05,
-    metalness: 0.4,
+    opacity: 0.16,
+    roughness: 0.03,
+    metalness: 0.1,
+    envMapIntensity: 1.2,
   });
   glassMat.userData.measureSkip = true; // the measure tool ignores glass
-  const curtainMat = new THREE.MeshStandardMaterial({
+  const curtainMat = new THREE.MeshPhysicalMaterial({
     color: 0xd8d2c4,
     transparent: true,
     opacity: 0.45,
-    roughness: 1,
+    roughness: 0.95,
+    transmission: 0.35,
     side: THREE.DoubleSide,
   });
   curtainMat.userData.measureSkip = true; // and sheers
-  const drapeMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 1, side: THREE.DoubleSide });
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2e3238, roughness: 0.5, metalness: 0.3 });
+  const drapeMat = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.95, side: THREE.DoubleSide });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x2e3238, roughness: 0.35, metalness: 0.55 });
   const glowMat = new THREE.MeshStandardMaterial({
     color: 0xfff4dd,
     emissive: 0xffedc2,
-    emissiveIntensity: 0.6,
+    emissiveIntensity: 0.9,
     roughness: 0.6,
   });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0x555a60, roughness: 1 });
@@ -76,6 +80,7 @@ export function makeRoomContext(def) {
       const t = texLoader.load(`assets/${name}`);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 16; // sharper floor/wall textures at glancing angles
       texCache.set(name, t);
     }
     return texCache.get(name);

@@ -13,7 +13,9 @@ export function tex(name, repeatX = 1, repeatY = 1) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeatX, repeatY);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  // Crisp textures at glancing angles: use the renderer's max anisotropy
+  // (set on first load; loader runs after the renderer exists).
+  t.anisotropy = Math.max(8, (typeof renderer !== 'undefined' && renderer.capabilities) ? renderer.capabilities.getMaxAnisotropy() : 8);
   return t;
 }
 
@@ -23,8 +25,8 @@ export const cyl = (rt, rb, h, m, seg = 24) => new THREE.Mesh(new THREE.Cylinder
 
 // Shared look materials.
 export const MAT = {
-  gold: std(0xd9b562, { roughness: 0.3, metalness: 0.7 }),
-  mirror: std(0xc9d3d9, { roughness: 0.15, metalness: 0.2 }), // reads as a mirror without an env map
+  gold: std(0xd9b562, { roughness: 0.22, metalness: 0.85 }),
+  mirror: std(0xc9d3d9, { roughness: 0.08, metalness: 0.35 }), // reads as a mirror without an env map
   darkWood: std(0x3b3129, { roughness: 0.55 }),
   oak: std(0xc4a27a, { roughness: 0.6 }),
   black: std(0x1c1d20, { roughness: 0.5 }),

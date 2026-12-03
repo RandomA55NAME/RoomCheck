@@ -42,7 +42,6 @@ export const LIGHTINGS = ['Morning light', 'Afternoon light', 'Low light', 'No p
 
 export const SCENARIOS = [
   { key: 'arrive', label: 'Arrive', sub: 'Enter with luggage' },
-  { key: 'unpack', label: 'Unpack', sub: 'Open your suitcase' },
   { key: 'work', label: 'Work', sub: 'Use the desk' },
   { key: 'ready', label: 'Get ready', sub: 'Reach the bathroom' },
   { key: 'sleep', label: 'Sleep', sub: 'Check bed access' },
@@ -219,7 +218,7 @@ function persistLayouts(layouts) {
   try { localStorage.setItem(STORE_KEY, JSON.stringify(layouts)); } catch (e) { /* unavailable */ }
 }
 
-export function createStayFit({ scene, camera, dom, getRoomKey }) {
+export function createStayFit({ scene, camera, dom, getRoomKey, getRoomDef }) {
   const group = new THREE.Group(); // confirmed objects
   group.visible = false;
   scene.add(group);
@@ -232,6 +231,7 @@ export function createStayFit({ scene, camera, dom, getRoomKey }) {
   const hit = new THREE.Vector3();
 
   let ctx = null; // room context {W, L, H, obstacles, group, minimapItems}
+  let roomDef = null; // listing data {maxGuests, name, ...} for capacity checks
   let layouts = loadLayouts();
 
   // A placed object: { id, kind, label, w, d, h, x, z, rot, mesh }
@@ -645,67 +645,342 @@ export function createStayFit({ scene, camera, dom, getRoomKey }) {
 
   /* ----------------------------------------------------------- report --- */
 
+  // Check history: a check that PASSED at least once (per room, per
+  // scenario) stays ticked "Completed" after its item is removed — the test
+  // has been run, we just are not showing that object right now. Persisted
+  // with the room's layout so it survives reloads. Reset clears it.
+  let checkHistory = {}; // `${scenario}::${label}` → true
+
+  // Readable statuses: Suitable / Clear / Restricted / Review placement /
+  // Not tested / Add laptop / Not identified / Completed (passed earlier).
+  // ok=true → no attention needed. 'Not tested', 'Add laptop', 'Not
+  // identified' are neutral — the check couldn't run on this setup.
   function report() {
     if (!ctx) return null;
     const { W, L } = ctx;
     const area = W * L;
     const perGuest = area / state.guests;
-    const clutter = objects.reduce((s, it) => s + it.w * it.d, 0);
 
     const rows = [];
-    const push = (label, ok, note) => rows.push({ label, ok, note });
+    const push = (label, status, note) => {
+      const ok = ['Suitable', 'Clear'].includes(status);
+      const key = `${state.scenario}::${label}`;
+      if (ok) checkHistory[key] = true;
+      rows.push({ label, status, note, ok });
+    };
+    // A neutral "nothing here now" answer for a check that previously passed
+    // becomes "Completed — verified earlier" instead, keeping its tick.
+    const pushRemembering = (label, status, note) => {
+      const key = `${state.scenario}::${label}`;
+      if (checkHistory[key] && ['Not tested', 'Add laptop', 'Not identified'].includes(status)) {
+        rows.push({ label, status: 'Completed', note: 'Already checked and passed — the item is not placed right now.', ok: true });
+        return;
+      }
+      push(label, status, note);
+    };
 
-    if (perGuest >= 14) push('Space per guest', true, `${perGuest.toFixed(1)} m² each — comfortable.`);
-    else if (perGuest >= 9) push('Space per guest', true, `${perGuest.toFixed(1)} m² each — adequate.`);
-    else push('Space per guest', false, `${perGuest.toFixed(1)} m² each — tight for ${state.guests}.`);
-
-    if (!objects.length) push('Luggage', true, 'Nothing on the floor.');
-    else if (clutter < area * 0.12) push('Luggage', true, `${objects.length} item${objects.length > 1 ? 's' : ''} — plenty of walking room left.`);
-    else if (clutter < area * 0.22) push('Luggage', true, `${objects.length} items — watch your step between them.`);
-    else push('Luggage', false, `${objects.length} items cover a lot of floor (${(clutter / area * 100).toFixed(0)}%) — hard to move around.`);
-
-    const s = state.scenario;
-    if (s === 'arrive') {
-      push('Doorway entry', hasDoorPath(), hasDoorPath() ? 'A 0.8 m path from the door is clear.' : 'Luggage blocks the entry path — clear a route from the door.');
-    } else if (s === 'unpack') {
-      const hasCase = objects.some((i) => ['carryon', 'medium', 'large', 'custom'].includes(i.kind));
-      push('Unpack space', hasCase, hasCase ? 'Your case is down — check clearance around it.' : 'Add a suitcase from the library to see unpacking space.');
-    } else if (s === 'work') {
-      const desk = ctx.minimapItems.find((it) => it.kind === 'desk');
-      push('Desk use', !!desk, desk ? 'The desk has a chair zone in the model.' : 'This room type has no desk in the model — a bed or table doubles as the workspace.');
-    } else if (s === 'ready') {
-      const bath = ctx.minimapItems.find((it) => it.kind === 'bath' || it.kind === 'bathroom');
-      push('Bathroom access', !!bath, bath ? 'The bathroom door is reachable.' : 'No separate bathroom zone in this model.');
-    } else if (s === 'sleep') {
-      const bed = ctx.minimapItems.find((it) => it.kind === 'bed');
-      push('Bed access', !!bed, bed ? 'Bedside clearance looks workable.' : 'No bed zone found in this model.');
-      if (state.guests >= 3) push('Extra guest', false, `${state.guests} guests — check the bed count and floor space for a rollaway.`);
+    // ---- always-on checks -------------------------------------------------
+    // 1. Guest capacity (from the room listing, not the model).
+    const maxGuests = roomDef ? roomDef.maxGuests : null;
+    if (maxGuests != null) {
+      if (state.guests <= maxGuests) push('Guest capacity', 'Suitable', `${state.guests} of max ${maxGuests} guests — fits the listing.`);
+      else push('Guest capacity', 'Restricted', `${state.guests} guests exceeds the listed maximum of ${maxGuests}. Choose a room with a higher guest capacity.`);
     }
 
-    if (state.purpose === 'Work' && perGuest < 10) push('Work stay', false, 'Little room for a work setup beyond the desk.');
-    if (state.purpose === 'Family' && state.guests >= 4) push('Family stay', perGuest >= 10, perGuest >= 10 ? 'Roomy enough for the family.' : 'Cramped for a family of ' + state.guests + '.');
+    // 2. Every placed object must be valid (collision + bounds).
+    const invalid = objects.filter((o) => !isValid(o.x, o.z, o.w, o.d, { ignoreId: o.id }));
+    if (!objects.length) pushRemembering('Objects on floor', 'Not tested', 'No items placed yet — add belongings to test the room.');
+    else if (!invalid.length) push('Objects on floor', 'Clear', `${objects.length} placed item${objects.length > 1 ? 's' : ''} all sit on free floor.`);
+    else push('Objects on floor', 'Review placement', `${invalid.length} item${invalid.length > 1 ? 's' : ''} overlap furniture or another object — drag ${invalid.length > 1 ? 'them' : 'it'} to a free spot.`);
 
-    const okCount = rows.filter((r) => r.ok).length;
-    const score = Math.round((okCount / rows.length) * 100);
-    const suggestions = rows.filter((r) => !r.ok).map((r) => r.note);
-    if (!suggestions.length) suggestions.push('Everything checks out for this setup.');
-    if (objects.some((o) => o.kind === 'babycot') && area < 30) suggestions.push('The baby cot takes a big share of the floor — a larger room type would help.');
+    // ---- scenario-specific checks ----------------------------------------
+    const s = state.scenario;
 
-    return { rows, score, suggestions };
-  }
+    if (s === 'arrive') {
+      // Compare the entry corridor with and without your items: only blame
+      // luggage when YOUR items narrow what the empty room already provides.
+      const withItems = entryPathWidth();
+      const without = entryPathWidth(true);
+      if (withItems == null) push('Doorway entry', 'Not identified', 'No entry zone marked in this room model.');
+      else if (withItems >= 0.8) push('Doorway entry', 'Clear', 'The way in from the door is clear.');
+      else if (withItems < without - 0.05) {
+        // your items made it worse than the bare room
+        if (withItems >= 0.5) push('Doorway entry', 'Restricted', `Your items narrow the entry to ~${withItems.toFixed(2)} m — move luggage away from the door.`);
+        else push('Doorway entry', 'Review placement', 'Your luggage blocks the entry path — clear a route from the door.');
+      } else if (without < 0.45) {
+        // narrow even empty — the room's own layout, not the luggage
+        push('Doorway entry', 'Restricted', `The room's own layout leaves ~${without.toFixed(2)} m at the entry — tight even without luggage.`);
+      } else {
+        push('Doorway entry', 'Clear', `About ${withItems.toFixed(2)} m free at the entry.`);
+      }
 
-  // Internal access analysis (no decorative overlays drawn).
-  function hasDoorPath() {
-    if (!ctx) return false;
-    const r = 0.4;
-    for (let z = 0.3; z < 1.4; z += 0.1) {
-      for (let x = r; x < ctx.W - r; x += 0.1) {
-        let free = !ctx.obstacles.some((o) => x + r > o.x0 && x - r < o.x1 && z + r > o.z0 && z - r < o.z1);
-        if (free) free = !objects.some((o) => Math.abs(o.x - x) < r + o.w / 2 && Math.abs(o.z - z) < 0.45 + o.d / 2);
-        if (free) return true;
+      const room = zoneRect('ENTRY');
+      if (room) {
+        const items = objectsNear(room.x0, room.z0, room.x1, room.z1, 0.2);
+        if (items) push('Luggage at door', 'Review placement', `${items} item${items > 1 ? 's' : ''} sit right by the entry — you would step over them on arrival.`);
+        else push('Luggage at door', 'Clear', 'Nothing parked in the entry zone.');
       }
     }
-    return false;
+
+    if (s === 'work') {
+      const desk = zoneRect('DESK');
+      if (!desk) pushRemembering('Desk', 'Not identified', 'No desk marked in this room model — confirm desk availability with the hotel.');
+      else {
+        // Measure on the OPEN side of the whole desk cluster: walk outward
+        // from the desk centre past any obstacles (desk, chair) and probe the
+        // first free strip — that is the space needed to pull the chair and sit.
+        const mid = centre(desk);
+        const dir = desk.z0 > (ctx.L - desk.z1) ? -1 : 1; // toward the room
+        let z = mid.z;
+        let clearance = 0;
+        for (let step = 0; step < 40 && z > 0.2 && z < ctx.L - 0.2; step++) {
+          z += 0.1 * dir;
+          if (pointClear(mid.x, z, 0.2)) { clearance = freeAround(mid.x, z, 0.7); break; }
+        }
+        if (clearance >= 0.5) push('Desk space', 'Clear', 'Working clearance beside the desk chair is open.');
+        else if (clearance >= 0.3) push('Desk space', 'Restricted', `Only ~${clearance.toFixed(2)} m of working space beside the desk — move items away from the working side.`);
+        else push('Desk space', 'Review placement', 'The desk chair zone is blocked — keep the working side clear.');
+      }
+      const laptopItem = objects.find((o) => o.kind === 'laptop');
+      if (!laptopItem) pushRemembering('Laptop', 'Add laptop', 'Place a laptop from the library to check desk proximity.');
+      else if (desk) {
+        const dist = Math.hypot(laptopItem.x - (desk.x0 + desk.x1) / 2, laptopItem.z - (desk.z0 + desk.z1) / 2);
+        if (dist <= 1.2) push('Laptop', 'Suitable', `Laptop sits ${dist.toFixed(2)} m from the desk — plug in and work.`);
+        else push('Laptop', 'Review placement', `Laptop is ${dist.toFixed(2)} m from the desk — place the laptop closer to the desk.`);
+      }
+    }
+
+    if (s === 'ready') {
+      const bath = zoneRect('BATH');
+      if (!bath) push('Bathroom', 'Not identified', 'No bathroom zone marked in this room model.');
+      else {
+        // Route from the entry strip (the whole door wall, since the exact
+        // door position varies per room) to the bathroom's open edge.
+        const from = { x0: 0.2, z0: 0.05, x1: W - 0.2, z1: 0.5 };
+        const to = { x0: bath.x0 - 0.3, z0: bath.z0 - 0.3, x1: bath.x1 + 0.3, z1: bath.z1 + 0.3 };
+        // Baseline: the EMPTY room. Only blame luggage when your items change
+        // the outcome; a narrow bare room is the room's own layout.
+        const route = pathWidth(from, to, 0.55);
+        const baseline = pathWidth(from, to, 0.55, true);
+        if (route == null && baseline == null) {
+          push('Bathroom route', 'Not identified', 'No walking route exists in this model even without items.');
+        } else if (route != null && route >= 0.55) {
+          push('Bathroom route', 'Clear', 'A clear walking route reaches the bathroom from the entry.');
+        } else if (baseline != null && baseline >= 0.55) {
+          // the empty room was fine — your items narrow it now
+          if (route != null) push('Bathroom route', 'Review placement', 'Your items narrow the route to the bathroom — move luggage away from the bathroom route.');
+          else push('Bathroom route', 'Review placement', 'Your items block the route to the bathroom — move luggage away from the bathroom route.');
+        } else {
+          // narrow even empty — the room's own layout
+          push('Bathroom route', 'Restricted', `The room's own layout gives a narrow bathroom route — keep luggage out of the corridor to preserve it.`);
+        }
+      }
+    }
+
+    if (s === 'sleep') {
+      const bed = zoneRect('BED') || zoneRect('BEDS');
+      if (!bed) pushRemembering('Bedside', 'Not identified', 'No bed zone marked in this room model.');
+      else {
+        const sides = bedsideClearance(bed);
+        if (sides.best >= 0.6) push('Bedside access', 'Clear', `Best side has ~${sides.best.toFixed(2)} m — you can get in and out comfortably.`);
+        else if (sides.best >= 0.4) push('Bedside access', 'Restricted', `Bedside clearance is ~${sides.best.toFixed(2)} m — tight for getting in and out.`);
+        else push('Bedside access', 'Review placement', 'Both bed sides are blocked — keep a clear side to climb into bed.');
+        if (sides.both && sides.worst >= 0.4) push('Second bedside', 'Clear', 'Both sides are passable — two people can use the bed.');
+      }
+      if (state.guests >= 3 && roomDef) {
+        // 1 king = 2 sleepers; the model has no rollaway placed.
+        push('Sleeping capacity', 'Restricted', `${state.guests} guests but the modelled bed sleeps 2 — check rollaway or connecting-room options with the hotel.`);
+      }
+    }
+
+    // ---- purpose-linked extras -------------------------------------------
+    if (state.purpose === 'Family') {
+      const familyItems = objects.filter((o) => ['babycot', 'stroller'].includes(o.kind));
+      if (!familyItems.length) pushRemembering('Family setup', 'Not tested', 'Family selected — add a baby cot or stroller to check the space they need.');
+      else {
+        const okItems = familyItems.filter((o) => isValid(o.x, o.z, o.w, o.d, { ignoreId: o.id }));
+        push('Family setup', okItems.length === familyItems.length ? 'Suitable' : 'Review placement',
+          okItems.length === familyItems.length
+            ? `${familyItems.length} family item${familyItems.length > 1 ? 's' : ''} placed on free floor.`
+            : 'A family item overlaps furniture — move it to a free spot.');
+      }
+    }
+
+    // ---- summary ----------------------------------------------------------
+    const clearCount = rows.filter((r) => r.ok).length;
+    const attention = rows.filter((r) => !r.ok && !['Not tested', 'Add laptop', 'Not identified'].includes(r.status));
+    const score = rows.length ? Math.round((clearCount / rows.length) * 100) : 0;
+
+    let recommendation;
+    if (!attention.length) {
+      recommendation = rows.some((r) => ['Not tested', 'Add laptop', 'Not identified'].includes(r.status))
+        ? 'Setup looks good so far — add the missing items to complete the checks.'
+        : 'Everything checks out for this setup.';
+    } else {
+      recommendation = attention[0].note;
+    }
+    if (state.guests > 1 && perGuest < 9) recommendation += ` Space is tight: ${perGuest.toFixed(1)} m² per guest.`;
+
+    return {
+      rows,
+      scenario: s,
+      score,
+      clearCount,
+      attentionCount: attention.length,
+      neutralCount: rows.length - clearCount - attention.length,
+      recommendation,
+      disclaimer: 'Results are estimated from the modelled room and listing information — not a hotel-certified accessibility or safety assessment. Confirm important measurements with the hotel.',
+    };
+  }
+
+  // ---- internal geometry helpers (invisible; nothing is drawn) -----------
+
+  // Zone rectangle from the room's minimap label position, expanded to the
+  // nearest furniture rect or a fixed 1.2 m box around the label.
+  function zoneRect(name) {
+    if (!ctx || !ctx.labels) return null;
+    const label = ctx.labels.find((l) => l[0] === name);
+    if (!label) return null;
+    const [lx, lz] = [label[1], label[2]];
+    // Snap to the obstacle whose centre is nearest the label.
+    let best = null;
+    for (const o of ctx.obstacles) {
+      const cx = (o.x0 + o.x1) / 2;
+      const cz = (o.z0 + o.z1) / 2;
+      const d = Math.hypot(cx - lx, cz - lz);
+      if (!best || d < best.d) best = { ...o, d };
+    }
+    if (best && best.d < 2.2) return best;
+    return { x0: lx - 0.6, z0: lz - 0.6, x1: lx + 0.6, z1: lz + 0.6 };
+  }
+
+  function entryRect() {
+    return zoneRect('ENTRY');
+  }
+
+  function centre(r) {
+    return { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 };
+  }
+
+  // Grid walk (0.05 m cells): widest clear corridor width along the first
+  // 1.4 m from the entry wall. ignoreItems=true measures the EMPTY room
+  // (baseline); default counts furniture AND StayFit objects.
+  function entryPathWidth(ignoreItems = false) {
+    if (!ctx) return null;
+    let best = 0;
+    for (let x = 0.3; x < ctx.W - 0.3; x += 0.05) {
+      let clear = true;
+      for (let z = 0.15; z < 1.4 && clear; z += 0.05) {
+        if (!pointClear(x, z, 0.3, ignoreItems)) clear = false;
+      }
+      if (clear) best = Math.max(best, 0.6); // corridor of ≥ 0.6 exists
+      else {
+        // measure narrower corridors too
+        let narrow = 0;
+        for (let z = 0.15; z < 1.4; z += 0.05) {
+          if (pointClear(x, z, 0.22, ignoreItems)) narrow++;
+        }
+        if (narrow * 0.05 > 0.8) best = Math.max(best, 0.45);
+      }
+    }
+    return best || 0;
+  }
+
+  // Is a 2r-wide body centred at (x, z) clear of everything?
+  // ignoreItems=true skips StayFit objects (the empty-room baseline).
+  function pointClear(x, z, r, ignoreItems = false) {
+    if (x - r < 0.02 || x + r > ctx.W - 0.02 || z - r < 0.02 || z + r > ctx.L - 0.02) return false;
+    for (const o of ctx.obstacles) {
+      if (x + r > o.x0 && x - r < o.x1 && z + r > o.z0 && z - r < o.z1) return false;
+    }
+    if (!ignoreItems) {
+      for (const it of objects) {
+        const h = halfExt(it);
+        if (Math.abs(it.x - x) < r + h.w && Math.abs(it.z - z) < r + h.d) return false;
+      }
+    }
+    return true;
+  }
+
+  // Approximate free clearance (m) around a point in the 4 main directions.
+  function freeAround(x, z, want) {
+    let best = 0;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let d = 0;
+      while (d < want && pointClear(x + dx * (d + 0.05), z + dz * (d + 0.05), 0.12)) d += 0.05;
+      best = Math.max(best, d);
+    }
+    return best;
+  }
+
+  // BFS on a 0.1 m grid from a start rect to a target rect. `width` is the
+  // CLEAR CORRIDOR WIDTH in metres a person needs (e.g. 0.55 m); internally
+  // the body radius is width/2. Returns the widest corridor width that still
+  // connects (tries the requested width first, then 0.45, then 0.3), or null
+  // when even 0.3 m does not fit. ignoreItems=true = the empty-room baseline.
+  // Invisible: nothing is drawn.
+  function pathWidth(from, to, width, ignoreItems = false) {
+    if (!ctx) return null;
+    const STEP = 0.1;
+    const nx = Math.floor(ctx.W / STEP);
+    const nz = Math.floor(ctx.L / STEP);
+    const inRect = (i, j, r) => i * STEP + STEP / 2 >= r.x0 - 0.15 && i * STEP + STEP / 2 <= r.x1 + 0.15 && j * STEP + STEP / 2 >= r.z0 - 0.15 && j * STEP + STEP / 2 <= r.z1 + 0.15;
+    const start = [];
+    const goal = new Set();
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      if (inRect(i, j, from)) start.push(j * nx + i);
+      if (inRect(i, j, to)) goal.add(j * nx + i);
+    }
+    if (!start.length || !goal.size) return null;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const w of [width, 0.45, 0.3]) {
+      const radius = w / 2;
+      const prev = new Map();
+      const q = [...start];
+      for (const s of q) prev.set(s, s);
+      let head = 0;
+      let found = false;
+      while (head < q.length && !found) {
+        const k = q[head++];
+        const i = k % nx;
+        const j = (k / nx) | 0;
+        if (goal.has(k)) { found = true; break; }
+        for (const [a, b] of dirs) {
+          const ni = i + a;
+          const nj = j + b;
+          if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
+          const nk = nj * nx + ni;
+          if (prev.has(nk)) continue;
+          if (!pointClear(ni * STEP + STEP / 2, nj * STEP + STEP / 2, radius, ignoreItems)) continue;
+          prev.set(nk, k);
+          q.push(nk);
+        }
+      }
+      if (found) return w;
+    }
+    return null;
+  }
+
+  // Bedside clearance on both long sides of the bed rect.
+  function bedsideClearance(bed) {
+    const alongX = bed.x1 - bed.x0 >= bed.z1 - bed.z0;
+    const sides = [];
+    for (const s of [-1, 1]) {
+      const x = alongX ? (bed.x0 + bed.x1) / 2 : (s < 0 ? bed.x0 - 0.3 : bed.x1 + 0.3);
+      const z = alongX ? (s < 0 ? bed.z0 - 0.3 : bed.z1 + 0.3) : (bed.z0 + bed.z1) / 2;
+      sides.push(freeAround(x, z, 0.8));
+    }
+    return { best: Math.max(...sides), worst: Math.min(...sides), both: sides.every((v) => v > 0.35) };
+  }
+
+  // Count StayFit objects whose footprint intrudes into a rect (+ margin).
+  function objectsNear(x0, z0, x1, z1, margin) {
+    let n = 0;
+    for (const o of objects) {
+      const h = halfExt(o);
+      if (o.x + h.w > x0 - margin && o.x - h.w < x1 + margin && o.z + h.d > z0 - margin && o.z - h.d < z1 + margin) n++;
+    }
+    return n || null;
   }
 
   /* ------------------------------------------------------- open/close --- */
@@ -729,6 +1004,7 @@ export function createStayFit({ scene, camera, dom, getRoomKey }) {
 
   function build(roomCtx, walker) {
     ctx = roomCtx;
+    roomDef = getRoomDef ? getRoomDef() : null;
     restore();
   }
 
@@ -779,7 +1055,12 @@ export function createStayFit({ scene, camera, dom, getRoomKey }) {
     set guests(n) { state.guests = Math.min(8, Math.max(1, n)); emit(); },
     set purpose(v) { state.purpose = v; emit(); },
     set lighting(v) { state.lighting = v; emit(); },
-    set scenario(v) { state.scenario = v; emit(); },
+    set scenario(v) {
+      // Guard: only known scenarios (an old 'unpack' value falls back).
+      const known = SCENARIOS.some((sc) => sc.key === v);
+      state.scenario = known ? v : 'arrive';
+      emit();
+    },
     set view(v) { state.view = v; emit(); },
     get state() { return state; },
     get on() { return state.open; },

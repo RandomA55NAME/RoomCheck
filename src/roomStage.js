@@ -72,23 +72,31 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   /* ---------------------------------------------------------- lights */
 
   // Sun through the window + soft sky fill. Night: sun off, lamps take over.
-  const sun = new THREE.DirectionalLight(0xfff2d8, 2.4);
+  // Higher shadow resolution + wider frustum = crisper, less edge-clipped
+  // shadows; a warm accent bounce lifts the room's fill.
+  const sun = new THREE.DirectionalLight(0xfff2d8, 2.6);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 0.5, far: 40 });
-  sun.shadow.bias = -0.0004;
+  sun.shadow.mapSize.set(4096, 4096);
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 0.5, far: 40 });
+  sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.02;
+  sun.shadow.radius = 4; // PCF soft edge
   scene.add(sun, sun.target);
-  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0xb9b09a, 0.6);
+  const hemi = new THREE.HemisphereLight(0xeaf4ff, 0xb9b09a, 0.7);
   scene.add(hemi);
+  const bounce = new THREE.DirectionalLight(0xffe9c8, 0.35); // warm room bounce
+  bounce.position.set(-4, 6, -6);
+  scene.add(bounce);
 
   function applyDayNight(day) {
     currentView = `${viewKind}-${day ? 'day' : 'night'}`;
     getView(viewKind, day ? 'day' : 'night');
     applyView();
-    sun.intensity = day ? 2.4 : 0;
-    hemi.intensity = day ? 0.6 : 0.12;
-    scene.environmentIntensity = day ? 0.55 : 0.25;
+    sun.intensity = day ? 2.6 : 0;
+    hemi.intensity = day ? 0.7 : 0.18;
+    hemi.color.set(day ? 0xeaf4ff : 0x2a3448); // cool moonlight tint at night
+    bounce.intensity = day ? 0.35 : 0;
+    scene.environmentIntensity = day ? 0.6 : 0.3;
     if (ctx) ctx.materials.curtainMat.color.set(day ? 0xd8d2c4 : 0x8f8a80); // sheers slightly darker at night
   }
 
@@ -189,7 +197,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   const extras = createExtras({ scene, camera });
 
   // StayFit Lab: simulation layer + overlay UI. Opens from the toolbar.
-  stayfit = createStayFit({ scene, camera, dom: renderer.domElement, getRoomKey });
+  stayfit = createStayFit({ scene, camera, dom: renderer.domElement, getRoomKey, getRoomDef: getRoom });
   const stayfitUI = createStayFitUI({
     lab: stayfit,
     getRoom,

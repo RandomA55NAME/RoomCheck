@@ -418,29 +418,52 @@ export function createStayFitUI({ lab, getRoom, toast, getRoomKey, photoAction }
     <p class="sf-sub">How well does this room suit your setup?</p>
     <div class="sf-body">
       <div class="sf-progress"><div class="sf-progress-bar"><div></div></div><span></span></div>
+      <div class="sf-recommendation"></div>
       <div class="sf-results"></div>
       <div class="sf-suggest"></div>
-      <p class="sf-note">Measurements and layouts are model estimates — check important dimensions with the hotel before booking.</p>
+      <button type="button" class="sf-btn" id="sf-simulate">↻ Simulate my stay</button>
+      <p class="sf-note"></p>
     </div>
   `;
+
+  // "Simulate my stay": re-runs every check now (the report also refreshes
+  // automatically after each change; this is the explicit re-run).
+  right.querySelector('#sf-simulate').addEventListener('click', () => {
+    renderReport();
+    toast && toast('Simulated — the report below is up to date.');
+  });
 
   function renderReport() {
     const r = lab.report();
     if (!r) return;
     const results = right.querySelector('.sf-results');
     results.replaceChildren();
+    // Status badge per row: green (Clear/Suitable/Completed), amber
+    // (Restricted/Review placement), grey (Not tested / Add laptop / Not
+    // identified).
+    const statusClass = (s) =>
+      ['Suitable', 'Clear', 'Completed'].includes(s) ? 'ok' :
+      ['Restricted', 'Review placement'].includes(s) ? 'warn' : 'neutral';
     for (const row of r.rows) {
       const el = document.createElement('div');
-      el.className = 'sf-result ' + (row.ok ? 'ok' : 'bad');
-      el.innerHTML = `<span class="sf-r-dot"></span><div><b>${esc(row.label)}</b><span>${esc(row.note)}</span></div>`;
+      el.className = 'sf-result ' + statusClass(row.status);
+      el.innerHTML = `<span class="sf-r-dot"></span><div><b>${esc(row.label)} · <em class="sf-status">${esc(row.status)}</em></b><span>${esc(row.note)}</span></div>`;
       results.appendChild(el);
     }
-    const bar = right.querySelector('.sf-progress-bar > div');
-    bar.style.width = `${r.score}%`;
-    bar.style.background = r.score >= 70 ? 'rgba(80,200,120,.85)' : r.score >= 40 ? 'rgba(255,178,86,.85)' : 'rgba(255,120,100,.85)';
-    right.querySelector('.sf-progress > span').textContent = `${r.score}% stay fit`;
-    right.querySelector('.sf-suggest').innerHTML = `<div class="sf-label">Suggestions</div>` + r.suggestions.map((s) => `<div class="sf-sug">💡 ${esc(s)}</div>`).join('');
+    const inner = right.querySelector('.sf-progress-bar > div');
+    inner.style.width = `${r.score}%`;
+    inner.style.background = r.score >= 70 ? 'rgba(80,200,120,.85)' : r.score >= 40 ? 'rgba(255,178,86,.85)' : 'rgba(255,120,100,.85)';
+    right.querySelector('.sf-progress > span').textContent = `${r.clearCount} clear · ${r.attentionCount} to review`;
+    const rec = right.querySelector('.sf-recommendation');
+    if (rec) {
+      rec.textContent = r.recommendation;
+      rec.classList.toggle('warn', r.attentionCount > 0);
+    }
+    right.querySelector('.sf-note').textContent = r.disclaimer;
   }
+
+  // The lighting preference is a stored preference only — the note says so.
+  // (No sun-position simulation is claimed.)
 
   /* --------------------------------------------------- bottom scenario -- */
 
