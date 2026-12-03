@@ -12,6 +12,7 @@ import { createKLStage } from './city/kl.js';
 import { createPenangStage } from './city/penang.js';
 import { createRoomStage } from './roomStage.js';
 import { createHotelCard } from './ui/hotelCard.js';
+import { createRoomMatch } from './ui/roomMatch.js';
 import { places } from './data/places.js';
 import { hotels } from './data/hotels.js';
 import { rooms } from './data/rooms.js';
@@ -174,6 +175,10 @@ const hotelCard = createHotelCard({
     toast(`${hotel.shortName} · ${room.name} — drag to look, WASD to walk.`);
   },
 });
+
+// RoomMatch is a standalone decision helper layered over the existing catalogue.
+// Selecting a result reuses enterRoom() and the original room-stage flow.
+createRoomMatch({ onSelectRoom: (hotel, room) => enterRoom(hotel, room) });
 
 // Walk into a room type (from the floor-plan comparison or a room link).
 function enterRoom(hotel, room) {
