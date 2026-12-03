@@ -23,8 +23,9 @@ export function buildJwKing() {
   ctx.skin('x', W, zc - 1.6, zc - 1.1, 0, 2.45, -1, 'jw_woodpanel.jpg', 0.5);
   ctx.skin('x', W, zc + 1.1, zc + 1.6, 0, 2.45, -1, 'jw_woodpanel.jpg', 0.5);
 
-  // King bed (1.93 × 2.03 m), headboard against x = W.
-  place(bed(1.93, 2.03, { base: 0xe9e4d8, runner: 0x7a4a52 }), W - 0.1 - 1.015, zc, -Math.PI / 2, {
+  // King bed (1.93 × 2.03 m), headboard against x = W. Linen + neutral
+  // runner match the listing photo (crisp white, brown-tan accents).
+  place(bed(1.93, 2.03, { base: 0xf1eee6, runner: 0x8a6a4a }), W - 0.1 - 1.015, zc, -Math.PI / 2, {
     collide: { x0: W - 2.15, z0: zc - 0.98, x1: W, z1: zc + 0.98 },
     plan: '#ddd6ca',
   });
@@ -43,7 +44,7 @@ export function buildJwKing() {
   place(deskRound(), 0.75, L - 0.75, 0, { collide: { w: 1.1, d: 1.1 }, plan: '#5a4a40' });
   place(officeChair(), 0.75, L - 1.55, 0, { collide: { w: 0.55, d: 0.55 }, plan: '#222222' });
   const chair = place(armchair({ colour: 0x1f2327 }), 3.6, L - 0.6, Math.PI * 0.85, { collide: { w: 0.9, d: 0.9 }, plan: '#1f2327' });
-  const cushion = box(0.42, 0.12, 0.3, new THREE.MeshStandardMaterial({ color: 0xd9b562, roughness: 1 }));
+  const cushion = box(0.42, 0.12, 0.3, new THREE.MeshStandardMaterial({ color: 0xb98a5a, roughness: 1 })); // tan throw pillow per the photo
   cushion.position.set(0, 0.62, -0.12);
   cushion.rotation.x = -0.2;
   chair.add(cushion);

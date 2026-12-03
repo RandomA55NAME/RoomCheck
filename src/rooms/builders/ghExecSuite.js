@@ -79,7 +79,7 @@ export function buildGhExecSuite() {
   ctx.bedX = [[0.2, bx0 - 1.0], [bx0 + 1.0, P - 0.1]];
   ctx.skin('x', P - T / 2, 4.9, L, 0, H, -1, 'gh_oak.jpg', 1.2);
   place(bench(1.3, 0.42, 0.45, GM.base), P - T / 2 - 0.22, 5.75, -Math.PI / 2, { collide: { x0: P - T / 2 - 0.43, z0: 5.1, x1: P - T / 2, z1: 6.4 }, plan: '#3a3a3e' });
-  place(chairBox(GM.orange), 0.75, L - 0.85, 2.45, { collide: { w: 0.8, d: 0.8 }, plan: '#d8743a' });
+  place(chairBox(GM.brown), 0.75, L - 0.85, 2.45, { collide: { w: 0.8, d: 0.8 }, plan: '#8a6a4a' });
   ctx.windowZ(L, 0, P, { facing: 1 });
   ctx.downlight(1.9, 6.6);
   ctx.downlight(1.9, 8.8);
@@ -99,6 +99,10 @@ export function buildGhExecSuite() {
   rug(ctx, 2.4, 2.8, 6.1, 6.3, tex('gh_carpet.jpg', 1.6, 2));
   place(roundTable(0.8, 0.42), 6.0, 6.0, 0, { collide: { w: 0.8, d: 0.8 }, plan: '#333333' });
   place(roundTable(0.55, 0.36), 5.75, 6.85, 0, { collide: { w: 0.55, d: 0.55 }, plan: '#333333' });
+  // The listing photo's coffee-table vignette: a red fruit bowl and a tray.
+  add(box(0.28, 0.09, 0.2, GM.orange), 6.05, 0.49, 5.95, { shadow: false });
+  add(box(0.24, 0.035, 0.16, GM.orange), 6.05, 0.53, 5.95, { shadow: false });
+  add(box(0.26, 0.02, 0.18, GM.black, ), 6.0, 0.445, 6.08, { shadow: false });
   place(chairBox(GM.sofaGrey), 6.9, 4.35, -0.5, { collide: { w: 0.8, d: 0.8 }, plan: '#c9c6c1' });
   place(xDesk(1.4, 0.6, GM.oak), 5.6, L - 0.4, 0, { collide: { x0: 4.9, z0: L - 0.7, x1: 6.3, z1: L - 0.1 }, plan: '#bfa684' });
   place(meshChair(), 5.6, L - 1.05, 0, { collide: { w: 0.5, d: 0.5 }, plan: '#222222' });

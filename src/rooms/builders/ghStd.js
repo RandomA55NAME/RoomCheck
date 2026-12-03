@@ -101,6 +101,10 @@ function buildGhStd({ exec, bed: bedType = 'king' }) {
   place(chairBox(GM.orange), W - 0.7, L - 0.75, -2.55, { collide: { w: 0.8, d: 0.8 }, plan: '#d8743a' });
   place(roundTable(0.45, 0.5), W - 1.45, L - 0.45, 0, { collide: { w: 0.45, d: 0.45 }, plan: '#333333' });
   place(exec ? cageLamp(1.6) : floorLampTall(1.5), W - 0.3, L - 0.3, 0, { collide: { w: 0.35, d: 0.35 }, plan: '#15161a' });
+  // Photo details: red fruit bowl on the side table, white flowers on the desk.
+  add(box(0.18, 0.07, 0.13, GM.orange), W - 1.45, 0.565, L - 0.45, { shadow: false });
+  add(box(0.05, 0.22, 0.05, GM.white, ), 0.32, 0.86, 7.5, { shadow: false });
+  add(box(0.09, 0.09, 0.09, GM.white, ), 0.32, 0.99, 7.5, { shadow: false });
   ctx.windowZ(L, 0, W, { facing: 1 });
 
   for (const [x, z] of [[2.0, 4.0], [2.0, 7.5], [3.25, 3.4]]) ctx.downlight(x, z);

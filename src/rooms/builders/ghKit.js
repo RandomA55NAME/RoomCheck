@@ -19,10 +19,11 @@ export const GM = {
   ash: std(0x4b4542, { roughness: 0.6 }), // dark ash wood (Deluxe)
   oak: std(0xc4a27a, { roughness: 0.6 }), // light oak (Executive, suites)
   orange: std(0xd8743a, { roughness: 0.9 }), // the orange armchair
+  brown: std(0x8a6a4a, { roughness: 0.85 }), // warm brown armchair by the window
   sofa: std(0xd5c7b0, { roughness: 1 }),
-  sofaGrey: std(0xc9c6c1, { roughness: 1 }),
+  sofaGrey: std(0xd8d2c2, { roughness: 1 }), // warm beige (listing photo sofa)
   pattern: std(0x2b2b2e, { roughness: 0.95 }),
-  stone: std(0x1c1c1e, { roughness: 0.2, metalness: 0.1 }), // black stone tops
+  stone: std(0x141416, { roughness: 0.12, metalness: 0.15 }), // glossy black stone tops
   steel: std(0xb9bcc0, { roughness: 0.3, metalness: 0.6 }),
   screen: new THREE.MeshStandardMaterial({ color: 0x0e1116, emissive: 0x101a2a, emissiveIntensity: 0.4, roughness: 0.12 }),
   mirror: MAT.mirror,
