@@ -2113,3 +2113,98 @@ textarea::placeholder {
 /* Day theme: a little more room under the top bar text for the ivory fade. */
 body.day .topbar { padding-bottom: 26px; }
 body.day .tagline { color: #3d4652; }
+
+/* ------------------------------------------- mobile pass (final polish) */
+/* Canvas never scrolls/pans the page: touch drags always look around. */
+#scene { touch-action: none; }
+
+/* Phones: RoomCheck logo + tagline stacked, compact; globe panel becomes a
+   bottom sheet so the globe itself stays fully visible; toast sits below the
+   breadcrumb; walk pad is bigger for fingers. */
+@media (max-width: 760px) {
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px 12px 6px;
+  }
+  .tagline {
+    display: block;
+    font-size: 10px;
+    line-height: 1.3;
+  }
+
+  /* Globe panel: bottom sheet instead of a mid-screen 280px block. */
+  .globe-panel {
+    top: auto;
+    bottom: 12px;
+    left: 10px;
+    right: 10px;
+    width: auto;
+    transform: none;
+    padding: 12px;
+    max-height: 46vh;
+    overflow-y: auto;
+  }
+  .globe-panel h1 { font-size: 15px; }
+  .globe-panel > p { margin-bottom: 10px; font-size: 11px; }
+  .globe-quick button { padding: 8px 10px; font-size: 11px; }
+  .globe-instructions, .globe-proto { font-size: 10px; }
+
+  /* Globe pin labels: smaller so two fit side by side. */
+  .globe-label { padding: 3px 8px; font-size: 10px; }
+  .globe-label-name { font-size: 10px; }
+  .globe-label-sub { font-size: 9px; }
+
+  /* Toast below the phone breadcrumb. */
+  .toast { top: 92px; max-width: calc(100vw - 24px); font-size: 11px; text-align: center; }
+
+  /* Bigger touch targets for the walk pad. */
+  .walk-pad { grid-template-columns: repeat(3, 52px); gap: 8px; right: 12px; bottom: 12px; }
+  .walk-pad-btn { height: 52px; font-size: 20px; }
+  .walk-pad-reset { height: 40px; font-size: 12px; }
+
+  /* Measure labels + photo bar fit narrow screens. */
+  .measure-label { font-size: 11px; padding: 2px 7px; }
+  .photo-spot-bar { padding: 8px 12px; gap: 8px; }
+  .photo-spot-bar input[type='range'] { width: 120px; }
+}
+
+/* Very narrow phones (e.g. 360px): sheet even tighter. */
+@media (max-width: 400px) {
+  .globe-panel { padding: 10px; }
+  .walk-pad { grid-template-columns: repeat(3, 46px); }
+  .walk-pad-btn { height: 46px; font-size: 17px; }
+}
+
+/* Phones: the breadcrumb is one compact, shrinkable line — no wrap, so it
+   never stacks up over the room toolbar (Instructions / StayFit Lab). */
+@media (max-width: 760px) {
+  .breadcrumb {
+    top: 84px;
+    left: 8px;
+    right: 8px;
+    transform: none;
+    max-width: calc(100vw - 16px);
+    gap: 1px;
+    padding: 3px 4px;
+  }
+  .breadcrumb .crumb {
+    font-size: 10px;
+    padding: 3px 4px;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 34vw;
+  }
+  .breadcrumb .crumb + .crumb::before { margin-right: 3px; }
+  /* Room toolbar moves fully below the one-line breadcrumb. */
+  .room-toolbar { top: 118px; left: 8px; }
+  .room-help { top: 158px; }
+  .badge { top: 84px; }
+  .toast { top: 120px; }
+  /* Room panel opens below the toolbar, not over it. */
+  .room-panel { top: 158px; }
+  .room-panel-toggle { top: 118px; }
+}
