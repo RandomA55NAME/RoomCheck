@@ -30,6 +30,10 @@ function toggle() {
 function syncButtons() {
   dayBtn.classList.toggle('active', isDay);
   nightBtn.classList.toggle('active', !isDay);
+  // The whole UI follows the mode: body.day / body.night drive the theme
+  // variables (panels, text, inputs, borders) in style.css.
+  document.body.classList.toggle('day', isDay);
+  document.body.classList.toggle('night', !isDay);
 }
 
 const wrap = document.createElement('div');
