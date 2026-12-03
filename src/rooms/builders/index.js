@@ -31,3 +31,11 @@ export const ROOM_HASH = {
   ghSuite: 'g-suite',
   ghExecSuite: 'g-executive-suite',
 };
+
+// Built room contexts used only for their plan data (floor-plan comparison,
+// wheelchair check on the hotel card). Built once per room type, never shown.
+const planCache = new Map();
+export function buildPlan(key) {
+  if (!planCache.has(key)) planCache.set(key, BUILDERS[key] ? BUILDERS[key]({}) : null);
+  return planCache.get(key);
+}

@@ -7,6 +7,10 @@
 import { rooms } from '../data/rooms.js';
 import { createBookingWidget, roomBadge, onStayChange } from './booking.js';
 import { createSaveButton } from './savedStays.js';
+import { wheelchairSummary } from './wheelchairSummary.js';
+
+// Wheelchair check on/off, remembered while the app is open.
+let a11yOn = false;
 
 export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
   let cardEl = null;
@@ -29,7 +33,10 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
     const meta = document.createElement('span');
     meta.className = 'hotel-room-meta';
     meta.textContent = `${room.listedSize} · ${shortBeds(room.beds)} · max ${room.maxGuests}`;
-    info.append(name, meta);
+    // ♿ line, filled in when the wheelchair check is switched on.
+    const a11y = document.createElement('span');
+    a11y.className = 'hotel-room-a11y';
+    info.append(name, meta, a11y);
     const badge = document.createElement('span');
     badge.className = 'hotel-room-badge';
     row.append(thumb, info, badge);
@@ -44,6 +51,22 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
     }
     refreshBadge();
     row._refreshBadge = refreshBadge;
+    row._fillA11y = () => {
+      if (a11y.childNodes.length) return;
+      const r = wheelchairSummary(room.key);
+      if (!r) {
+        a11y.textContent = '♿ not checked for this room yet';
+        return;
+      }
+      a11y.append('♿ ');
+      Object.entries(r).forEach(([k, ok], i) => {
+        if (i) a11y.append(' · ');
+        const b = document.createElement('b');
+        b.className = ok ? 'yes' : 'no';
+        b.textContent = `${k} ${ok ? '✓' : '✗'}`;
+        a11y.append(b);
+      });
+    };
     return row;
   }
 
@@ -101,7 +124,23 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
     list.className = 'hotel-room-list';
     const rows = roomTypes.map((room) => roomRow(hotel, room));
     for (const row of rows) list.appendChild(row);
-    cardEl.appendChild(list);
+
+    // Wheelchair check: can a 0.72 m wheelchair reach the bathroom, the
+    // bedside and the window from the door, in each room type?
+    const a11yBtn = document.createElement('button');
+    a11yBtn.type = 'button';
+    a11yBtn.className = 'hotel-a11y-toggle';
+    const setA11y = (on) => {
+      a11yOn = on;
+      a11yBtn.classList.toggle('on', on);
+      a11yBtn.textContent = on ? '♿ Wheelchair check: on' : '♿ Wheelchair check';
+      list.classList.toggle('show-a11y', on);
+      if (on) for (const row of rows) row._fillA11y();
+    };
+    a11yBtn.title = 'Can a 0.72 m wheelchair get from the door to the bathroom, bedside and window?';
+    a11yBtn.addEventListener('click', () => setA11y(!a11yOn));
+    setA11y(a11yOn);
+    cardEl.append(a11yBtn, list);
 
     // Booking widget (shared stay state; badges above react to it).
     cardEl.appendChild(createBookingWidget({ hotel, toast }));

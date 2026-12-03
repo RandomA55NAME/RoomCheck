@@ -3,15 +3,10 @@
 // lines, labels, name, m² and W × L. Clicking a plan walks into that room.
 
 import { rooms } from '../data/rooms.js';
-import { BUILDERS } from '../rooms/builders/index.js';
+import { buildPlan } from '../rooms/builders/index.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const cache = new Map(); // room key → built room context (plan data only)
-
-function planOf(key) {
-  if (!cache.has(key)) cache.set(key, BUILDERS[key] ? BUILDERS[key]({}) : null);
-  return cache.get(key);
-}
+const planOf = buildPlan; // room key → built room context (plan data only)
 
 let modal = null;
 

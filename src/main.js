@@ -19,6 +19,8 @@ import { ROOM_HASH } from './rooms/builders/index.js';
 import { openPlans, closePlans } from './ui/floorPlans.js';
 import { setExploreNavigation } from './ui/savedStays.js';
 import './style.css';
+import './ui/mobile.css';
+import { initMobileLayout } from './ui/mobileLayout.js';
 
 /* ---------------------------------------------------------- renderer --- */
 
@@ -353,6 +355,9 @@ const hintEl = document.getElementById('hint');
 hintEl.textContent = 'RoomCheck — click the breadcrumb to switch stages.';
 
 hintEl.style.display = 'none';
+
+// Phone layout helpers (StayFit sheet switch, hide clutter while panels are open).
+initMobileLayout();
 
 // Opened with a room link (#g-suite …)? Go straight into that room.
 function roomFromHash() {

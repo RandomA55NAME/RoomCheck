@@ -1,0 +1,108 @@
+/* Phone layout (≤ 760 px). Loaded after style.css; positions only — no
+   feature changes. Body classes come from mobileLayout.js. */
+
+.sf-mswitch { display: none; }
+
+@media (max-width: 760px) {
+  /* --- Globe: compact bottom strip so the city pins stay visible ------- */
+  .globe-panel { padding: 10px 12px; max-height: 34vh; }
+  .globe-panel > p,
+  .globe-instructions,
+  .globe-proto { display: none; }
+  .globe-panel h1 { display: none; } /* the top bar already says RoomCheck */
+  .globe-quick { display: flex; flex-direction: row; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .globe-quick button { text-align: center; padding: 7px 10px; }
+  .globe-quick button { width: auto; flex: 1 1 auto; margin: 0; }
+  .saved-entry { margin-top: 8px; }
+
+  /* --- Room: one thing at a time --------------------------------------- */
+  /* Room info open → the walk pad + minimap step aside. */
+  body.rp-open .room-hud { display: none; }
+  body.rp-open .room-panel { bottom: 12px; }
+
+  /* StayFit open → the Lab gets the screen. */
+  body.sf-open .breadcrumb,
+  body.sf-open .badge,
+  body.sf-open .room-toolbar,
+  body.sf-open .room-help,
+  body.sf-open .room-panel,
+  body.sf-open .room-panel-toggle,
+  body.sf-open .room-hud,
+  body.sf-open .hint { display: none !important; }
+
+  /* View tabs under the top bar. */
+  .stayfit .sf-tabs { top: 54px; left: 8px; right: 8px; transform: none; justify-content: center; }
+  .stayfit .sf-tabs button { padding: 5px 10px; font-size: 12px; }
+
+  /* Both Lab columns share one bottom sheet above the scenario bar;
+     the Set up / Report switch picks which one shows. */
+  .stayfit .sf-panel {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    bottom: 70px;
+    height: 44vh;
+  }
+  body:not(.sf-report) .stayfit .sf-right,
+  body.sf-report .stayfit .sf-left { display: none; }
+
+  .sf-mswitch {
+    pointer-events: auto;
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: calc(70px + 44vh + 6px);
+    display: flex;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  }
+  .sf-mswitch button {
+    flex: 1;
+    padding: 7px 8px;
+    border-radius: 9px;
+    border: none;
+    background: none;
+    color: var(--text-dim);
+    font: inherit;
+    font-size: 12px;
+  }
+  .sf-mswitch button:last-child { flex: 0 0 38px; }
+  .sf-mswitch button.on { background: var(--btn-bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+
+  /* Floor plan / real photos views fit between the tabs and the sheet. */
+  .stayfit .sf-plan,
+  .stayfit .sf-photos {
+    top: 98px;
+    left: 8px;
+    right: 8px;
+    bottom: calc(70px + 44vh + 50px);
+    max-width: none;
+    transform: none;
+    overflow: auto;
+  }
+}
+
+/* --- Wheelchair check on the hotel card (all screen sizes) -------------- */
+.hotel-a11y-toggle {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: var(--btn-bg, rgba(255, 255, 255, 0.06));
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.hotel-a11y-toggle.on { color: var(--text); border-color: var(--accent); }
+.hotel-room-a11y { display: none; font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+.hotel-room-list.show-a11y .hotel-room-a11y { display: block; }
+.hotel-room-a11y b { font-weight: 600; }
+.hotel-room-a11y b.yes { color: var(--ok, #3fb37f); }
+.hotel-room-a11y b.no { color: var(--bad, #e0664c); }
