@@ -37,15 +37,17 @@ export function buildJwTwin() {
   place(consoleTable(), xn, bathL + 0.25, 0, { collide: { x0: xn - 0.95, z0: bathL + 0.05, x1: xn + 0.95, z1: bathL + 0.45 }, plan: '#4e3d2c' }).scale.x = 1.35;
   place(tv(1.15), xn, bathL + 0.08, 0).position.y = 1.45;
 
-  // Round desk (0.9 m top) + chair, clear of the curtain at the window's
-  // end, leaving a wheelchair path along the window to the beds.
-  place(deskRound(), 3.55, 4.35, 0, { collide: { w: 0.9, d: 0.9 }, plan: '#5a4a40' }).scale.set(0.82, 1, 0.82);
-  place(officeChair(), 3.55, 5.0, Math.PI, { collide: { w: 0.55, d: 0.55 }, plan: '#222222' });
+  // Round desk by the window like the listing photo (0.9 m top, kept clear
+  // of the curtain), chair between the desk and the window. This leaves
+  // ~0.65 m to the beds: fine on foot, too narrow for a 0.72 m wheelchair —
+  // the wheelchair check reports that honestly (see notes/room-layouts.md).
+  place(deskRound(), 4.35, 4.45, 0, { collide: { w: 0.9, d: 0.9 }, plan: '#5a4a40' }).scale.set(0.82, 1, 0.82);
+  place(officeChair(), 4.5, 5.1, Math.PI, { collide: { w: 0.55, d: 0.55 }, plan: '#222222' });
 
   ctx.downlight(1.2, 4.4);
   ctx.downlight(3.4, 5.6);
 
-  ctx.labels = [['BEDS', xn, L - 1.1], ['BATH', 1.3, 1.6], ['DESK', 3.55, 4.35], ['TV', xn, bathL + 0.3], ['ENTRY', 3.85, 0.4]];
+  ctx.labels = [['BEDS', xn, L - 1.1], ['BATH', 1.3, 1.6], ['DESK', 4.35, 4.45], ['TV', xn, bathL + 0.3], ['ENTRY', 3.85, 0.4]];
   ctx.start = { x: (doorX[0] + doorX[1]) / 2, z: 0.6, yaw: Math.PI };
   ctx.windowSide = 'x';
   ctx.spots = [

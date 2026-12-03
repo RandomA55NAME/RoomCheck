@@ -56,7 +56,9 @@ body.day {
   --btn-bg: rgba(255, 255, 255, 0.75);
   --btn-border: rgba(90, 78, 60, 0.3);
   --shadow: 0 4px 14px rgba(90, 78, 60, 0.2);
-  --topbar-grad: linear-gradient(rgba(246, 243, 236, 0.92), rgba(246, 243, 236, 0));
+  /* Solid ivory behind the logo + tagline, fading out below them, so the
+     dark text stays readable over the night-sky globe. */
+  --topbar-grad: linear-gradient(rgba(246, 243, 236, 0.95) 0%, rgba(246, 243, 236, 0.9) 62%, rgba(246, 243, 236, 0) 100%);
   --toast-bg: rgba(248, 245, 238, 0.96);
   --ok: #2e7d44;
   --ok-bg: rgba(46, 125, 68, 0.1);
@@ -2107,3 +2109,7 @@ input::placeholder,
 textarea::placeholder {
   color: var(--input-placeholder);
 }
+
+/* Day theme: a little more room under the top bar text for the ivory fade. */
+body.day .topbar { padding-bottom: 26px; }
+body.day .tagline { color: #3d4652; }

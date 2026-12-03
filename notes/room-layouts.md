@@ -28,10 +28,10 @@ Same entry corridor and bathroom as the King (bathroom x 0–2.7, z 0–3.3).
 | Entry | Door at z = 0, x 3.4–4.3; start (3.85, 0.6). Corridor x 2.7–5.0, wardrobe and minibar on the x = W wall. |
 | Window | Right-hand wall x = W from z 3.4 to 7.2 (sheer + drapes). The far wall z = L is solid. |
 | Beds (far wall z = L) | Two 1.2 × 2.0 beds, headboards on z = L, centred x 1.05 and 2.85, each with a fabric panel. One shared nightstand + lamp at x 1.95 with a wood panel behind. |
-| Desk | Round marble desk (4.5, 4.0) by the window; chair (4.55, 4.75). Leaves a 0.5 m gap to the beds: a standing person fits, a wheelchair doesn't (matches the listing: not accessible). |
+| Desk | Round marble desk, 0.9 m top, (4.35, 4.45) by the window, clear of the curtain; chair (4.5, 5.1) between desk and window. Leaves ~0.65 m to the beds: a standing person fits, a 0.72 m wheelchair doesn't (matches the listing: not accessible). |
 | TV | 1.9 m console + TV on the bedroom side of the bathroom wall, centred x 1.95, z 3.6. |
 | Photo spot | `jw_twin_bed.jpg`: camera (3.95, 1.3, 3.75) looking at (1.2, 1.0, 7.2), FOV 82°. Also `jw_king_bath.jpg` like the King. |
-| Wheelchair targets | Bathroom: x < 2.6, z < 3.2. Bedside: z 5.3–6.9 and (x < 0.45 or x > 3.45). Window: x > W − 1.4, z > 5.0. |
+| Wheelchair targets | Bathroom: x < 2.65, z < 3.25. Bedside: z 5.2–7.0 beside either bed. Window: x > W − 1.2, z > 3.4. Expected result: Bathroom ✓, Bedside ✗ (desk gap), Window ✓. |
 
 ## JW Studio Suite (7.4 × 8.8 m, ceiling 2.8 m)
 
