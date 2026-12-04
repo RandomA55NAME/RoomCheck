@@ -18,3 +18,42 @@ body.rc-home-active{overflow:hidden!important}
 @media(max-width:560px){.rc-home-nav{height:64px;padding:0 17px}.rc-brand{font-size:17px}.rc-nav-actions{gap:12px}.rc-nav-link{font-size:11px}.rc-nav-compare{padding:10px 11px;font-size:10px}.rc-hero{padding:42px 20px 54px;gap:28px}.rc-hero h1{font-size:53px}.rc-hero-image{height:280px}.rc-home-intro{grid-template-columns:1fr;gap:20px;padding:54px 22px}.rc-collection{padding:56px 18px}.rc-collection-head{align-items:flex-start;flex-direction:column}.rc-collection-head h2{font-size:32px}.rc-home-room-grid{grid-template-columns:1fr}.rc-home-room-card>img{height:220px}.rc-decision-strip{padding:48px 22px}.rc-home-footer{flex-direction:column;padding:22px}.rc-floating-compare{right:12px;bottom:88px}.rc-modal-backdrop{padding:8px}.rc-dialog-head{padding:20px}.rc-dialog-head h2{font-size:27px}.rc-compare-content{display:block}.rc-picker,.rc-results{padding:17px}.rc-room-options{grid-template-columns:1fr}.rc-selected-grid{grid-template-columns:1fr}.rc-selected-card{display:grid;grid-template-columns:110px 1fr}.rc-selected-card img{height:100%;min-height:130px}.rc-table th,.rc-table td{padding:9px;font-size:10px}}
 /* The existing hotel card remains visually intact; this class only adds a second action. */
 .hotel-card .rc-hotel-compare{margin-top:8px;border-color:rgba(180,154,114,.8);background:rgba(180,154,114,.12);color:var(--text)}
+
+/* Step 4: preference-based room decision assistant. All scores describe
+   selected requirement matches, never hotel quality or guaranteed outcomes. */
+.rc-nav-decision{font-weight:600;color:#806a49}
+.rc-home-decision-actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.rc-dark-secondary{border-color:rgba(245,240,231,.45);color:#f5f0e7}
+.rc-floating-decision{position:fixed;z-index:45;left:22px;bottom:92px;background:#f4f0e8;color:#292720;border:1px solid #b49a72;padding:14px 19px;box-shadow:0 8px 28px rgba(0,0,0,.18);font-size:12px;letter-spacing:.04em;cursor:pointer}
+.rc-home-active .rc-floating-decision{display:none}
+.rc-decision-backdrop{z-index:130}
+.rc-decision-dialog{width:min(1120px,100%);max-height:min(90vh,940px);overflow:auto;background:#f4f0e8;color:#292720;box-shadow:0 25px 90px rgba(0,0,0,.35)}
+.rc-decision-body{display:grid;grid-template-columns:minmax(250px,.72fr) minmax(0,1.4fr);min-height:400px}
+.rc-decision-form{padding:24px;background:#eee8de;border-right:1px solid var(--rc-line);display:flex;flex-direction:column;gap:15px}
+.rc-field{display:grid;gap:7px;font-size:11px;font-weight:600;color:#514b41}
+.rc-field select{width:100%;padding:11px 12px;background:#fbf9f4;border:1px solid #d2c9ba;color:#292720;font:inherit;font-size:12px}
+.rc-feature-field{margin:0;padding:12px;border:1px solid #d2c9ba;display:grid;gap:10px}
+.rc-feature-field legend{font-size:11px;font-weight:700;padding:0 5px;color:#514b41}
+.rc-feature-field label{display:flex;gap:8px;align-items:center;font-size:11px;color:#625b50}
+.rc-feature-field input{accent-color:#8b704b}
+.rc-run-decision{width:100%;margin-top:auto}
+.rc-decision-results{padding:22px;min-width:0;overflow:auto}
+.rc-decision-summary{display:grid;gap:5px;padding:13px 15px;margin-bottom:14px;background:#e9e2d6;color:#292720}
+.rc-decision-summary strong{font-family:Georgia,serif;font-size:18px;font-weight:400}
+.rc-decision-summary span{font-size:10px;line-height:1.6;color:#706a60}
+.rc-decision-card{padding:16px;margin-bottom:12px;background:#fbf9f4;border:1px solid var(--rc-line)}
+.rc-decision-card-top{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}
+.rc-decision-card h3{font-family:Georgia,serif;font-size:19px;font-weight:400;margin:0 0 5px}
+.rc-match-score{min-width:80px;text-align:right;display:grid;gap:2px}
+.rc-match-score strong{font-family:Georgia,serif;font-size:25px;font-weight:400;color:#806a49}
+.rc-match-score span{font-size:9px;color:#81796d;text-transform:uppercase;letter-spacing:.08em}
+.rc-check-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:14px}
+.rc-check-item{display:flex;gap:8px;align-items:flex-start;padding:9px;background:#f1eee7}
+.rc-check-item>b{font-size:13px;color:#98715e}
+.rc-check-item.is-match>b{color:#54745c}
+.rc-check-item span{display:grid;gap:3px;min-width:0}
+.rc-check-item strong{font-size:10px;font-weight:600;line-height:1.4}
+.rc-check-item small{font-size:9px;line-height:1.45;color:#827a6e}
+.rc-decision-warning{margin:11px 0 0;padding:9px 10px;background:#f0e7d8;color:#775f40;font-size:10px;line-height:1.5}
+.rc-small-primary{padding:9px 12px;font-size:10px}
+@media(max-width:760px){.rc-decision-body{grid-template-columns:1fr}.rc-decision-form{border-right:0;border-bottom:1px solid var(--rc-line)}.rc-decision-results{padding:15px}.rc-check-list{grid-template-columns:1fr}.rc-floating-decision{left:12px;bottom:145px}.rc-home-decision-actions{align-items:stretch;flex-direction:column}}

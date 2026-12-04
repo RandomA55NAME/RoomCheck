@@ -1,12 +1,23 @@
 import { hotels } from '../data/hotels.js';
 import { rooms } from '../data/rooms.js';
+import { places } from '../data/places.js';
 import './roomcheckExperience.css';
+import { createRoomDecision } from './roomDecision.js';
 
 const STORAGE_KEY = 'roomcheck.compare.v1';
 
 export function initRoomCheckExperience({ onOpenRoom }) {
   let selected = readSelection();
   let modal = null;
+  const decisionEngine = createRoomDecision({
+    rooms,
+    hotels,
+    onOpenRoom: (hotel, room) => { leaveHome(); onOpenRoom?.(hotel, room); },
+    onAddToCompare: (key) => {
+      if (!selected.includes(key) && selected.length < 3) selected.push(key);
+      saveSelection();
+    },
+  });
 
   function readSelection() {
     try {
@@ -261,15 +272,17 @@ export function initRoomCheckExperience({ onOpenRoom }) {
     navActions.className = 'rc-nav-actions';
     navActions.append(
       button('Explore hotels', 'rc-nav-link', () => leaveHome()),
+      button('Find my room', 'rc-nav-link rc-nav-decision', () => decisionEngine.open()),
       button('Compare rooms', 'rc-nav-compare', () => openCompare())
     );
     nav.append(brand, navActions);
 
     const hero = document.createElement('section');
     hero.className = 'rc-hero';
-    hero.innerHTML = `<div class="rc-hero-copy"><p class="rc-eyebrow">A MORE CONSIDERED WAY TO STAY</p><h1>See the room<br><em>before you book.</em></h1><p class="rc-hero-lede">Go beyond the photographs. Explore real room layouts, understand the space and compare the details that make a stay right for you.</p><div class="rc-hero-actions"><button class="rc-primary" type="button" data-rc-explore>Explore hotel rooms <span>↗</span></button><button class="rc-secondary" type="button" data-rc-open-compare>Compare rooms</button></div><p class="rc-hero-foot">EXPLORE · UNDERSTAND · DECIDE</p></div><div class="rc-hero-image"><img src="/assets/pullman_view_eiffel.jpg" alt="Hotel room view towards the Eiffel Tower"><div class="rc-image-caption"><span>ROOMCHECK ROOM COLLECTION</span><strong>See beyond the listing.</strong></div></div>`;
+    hero.innerHTML = `<div class="rc-hero-copy"><p class="rc-eyebrow">A MORE CONSIDERED WAY TO STAY</p><h1>See the room<br><em>before you book.</em></h1><p class="rc-hero-lede">Go beyond the photographs. Explore real room layouts, understand the space and compare the details that make a stay right for you.</p><div class="rc-hero-actions"><button class="rc-primary" type="button" data-rc-explore>Explore hotel rooms <span>↗</span></button><button class="rc-secondary" type="button" data-rc-open-compare>Compare rooms</button><button class="rc-secondary" type="button" data-rc-open-decision>Find my room</button></div><p class="rc-hero-foot">EXPLORE · UNDERSTAND · DECIDE</p></div><div class="rc-hero-image"><img src="/assets/pullman_view_eiffel.jpg" alt="Hotel room view towards the Eiffel Tower"><div class="rc-image-caption"><span>ROOMCHECK ROOM COLLECTION</span><strong>See beyond the listing.</strong></div></div>`;
     hero.querySelector('[data-rc-explore]').addEventListener('click', leaveHome);
     hero.querySelector('[data-rc-open-compare]').addEventListener('click', () => openCompare());
+    hero.querySelector('[data-rc-open-decision]').addEventListener('click', () => decisionEngine.open());
 
     const intro = document.createElement('section');
     intro.className = 'rc-home-intro';
@@ -306,6 +319,10 @@ export function initRoomCheckExperience({ onOpenRoom }) {
       const actions = document.createElement('div');
       actions.className = 'rc-home-card-actions';
       actions.append(
+        button('Check fit', 'rc-text-button', () => {
+          const city = places.find((place) => place.hotels.includes(hotel?.key));
+          decisionEngine.open({ guests: 2, city: city?.key || 'all' });
+        }),
         button('Explore in 3D', 'rc-text-button', () => { leaveHome(); onOpenRoom?.(hotel, room); }),
         button(selected.includes(room.key) ? '✓ Added' : '+ Compare', selected.includes(room.key) ? 'rc-added-button' : 'rc-add-button', () => {
           if (selected.includes(room.key)) selected = selected.filter((key) => key !== room.key);
@@ -325,7 +342,13 @@ export function initRoomCheckExperience({ onOpenRoom }) {
     const decision = document.createElement('section');
     decision.className = 'rc-decision-strip';
     decision.innerHTML = '<div><p class="rc-eyebrow">A BETTER BOOKING DECISION</p><h2>More than a pretty picture.</h2><p>Use the existing RoomCheck 3D experience to inspect the room, then compare listed details and model dimensions side by side.</p></div>';
-    decision.appendChild(button('Open comparison studio ↗', 'rc-primary', () => openCompare()));
+    const decisionActions = document.createElement('div');
+    decisionActions.className = 'rc-home-decision-actions';
+    decisionActions.append(
+      button('Find my room ↗', 'rc-primary', () => decisionEngine.open()),
+      button('Open comparison studio ↗', 'rc-secondary rc-dark-secondary', () => openCompare())
+    );
+    decision.appendChild(decisionActions);
 
     const footer = document.createElement('footer');
     footer.className = 'rc-home-footer';
@@ -345,10 +368,12 @@ export function initRoomCheckExperience({ onOpenRoom }) {
   document.body.classList.add('rc-home-active');
 
   const compareLauncher = button('Compare rooms', 'rc-floating-compare', () => openCompare());
-  document.body.appendChild(compareLauncher);
+  const decisionLauncher = button('Find my room', 'rc-floating-decision', () => decisionEngine.open());
+  document.body.append(compareLauncher, decisionLauncher);
 
   return {
     openCompare,
+    openDecision: () => decisionEngine.open(),
     closeHome: leaveHome,
     addRoom(key) {
       if (rooms.some((room) => room.key === key) && !selected.includes(key) && selected.length < 3) selected.push(key);
