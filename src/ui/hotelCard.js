@@ -10,6 +10,7 @@ import { createSaveButton } from './savedStays.js';
 import { wheelchairSummary } from './wheelchairSummary.js';
 import { fetchHotelReviews, mapsSearchUrl, reviewsConfigured } from './googleReviews.js';
 import './reviews.css';
+import { addReviewInsights } from './reviewInsights.js';
 
 // Wheelchair check on/off, remembered while the app is open.
 let a11yOn = false;
@@ -142,6 +143,7 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
 
     const list = document.createElement('div');
     list.className = 'hc-rev-list';
+    const items = [];
     for (const rv of r.reviews) {
       const item = document.createElement('article');
       item.className = 'hc-rev';
@@ -155,8 +157,9 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
       text.className = 'hc-rev-text clamp';
       text.textContent = rv.text || '(rating only, no text)';
       item.append(head, text);
+      let more = null;
       if (rv.text.length > 220) {
-        const more = document.createElement('button');
+        more = document.createElement('button');
         more.type = 'button';
         more.className = 'hc-rev-more';
         more.textContent = 'Read more';
@@ -167,6 +170,7 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
         item.appendChild(more);
       }
       list.appendChild(item);
+      items.push({ item, textEl: text, moreBtn: more, text: rv.text });
     }
     if (!r.reviews.length) {
       const p = document.createElement('p');
@@ -175,6 +179,7 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
       list.appendChild(p);
     }
     box.appendChild(list);
+    if (items.length) addReviewInsights(box, list, items); // "What guests mention"
 
     const foot = document.createElement('div');
     foot.className = 'hc-rev-foot';
