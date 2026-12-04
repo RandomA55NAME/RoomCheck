@@ -38,7 +38,7 @@ Vite + plain JavaScript + three.js. No backend, no database. One optional API: G
 
 ## Team & credits
 
-Team RandomAssNAME — **Owen Teoh**  and **Valerie Khor**. Built during ILMUcode: Jom Bina (1–7 Dec 2026)
+Team RandomAssNAME — **Owen Teoh**  and **Valerie Khor**. Built during ILMUcode: Jom Bina (1–7 Dec 2026), built with ILMUcode.
 
 - Listing photos belong to the hotels (JW Marriott KL, Marriott Executive Apartments KL, G Hotel Gurney) — used only to compare against the 3D rooms.
 - Earth imagery: NASA Blue Marble. 3D: three.js. Build: Vite. Hosting: Netlify. Reviews: Google Maps.
