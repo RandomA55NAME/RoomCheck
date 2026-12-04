@@ -241,8 +241,17 @@ export const rooms = [
       'The room list says \u201c1 sofa bed for 2 people\u201d, but one Accor listing shows a single sofa bed. The max of 4 guests only works if the sofa bed sleeps two, so confirm this when you book.',
       'The listing does not say which view this suite has. (The separate Junior Suite with Eiffel Tower view is a different room category.) The window shows an illustrative Paris panorama, so ask the hotel what you will actually see.',
       'Accor\u2019s listing for this suite carries an \u201caccessible room\u201d tag but does not say what is adapted. The bathroom has a tub and a separate WC, so ask the hotel before booking if you need step-free access.',
+      'The 3D layout follows the six listing photos: the bathroom opens off the bedroom (walk-in shower, double vanity, frosted-blind glass panel), the lounge has a desk + TV and a light-blue sofa bed, and the bedroom has a wall TV and an armchair by the window. Accor publishes no floor plan, so the entry hall, WC, wardrobe, room dimensions and the tub position are estimates.',
+      'The bathroom photos show a walk-in shower with grab bars but no tub, while Accor\u2019s text says tub + rain shower. The model keeps a tub (not seen in the photos). The photo labelled \u201colder decor\u201d shows a different furnishing, with the sofa under the window.',
     ],
-    photos: ['pullman_junior_suite_placeholder.jpg'], // placeholder: real listing photos not added yet
+    photos: [
+      'pullman_junior_desk_bedroom.jpg',
+      'pullman_junior_bedroom_bath.jpg',
+      'pullman_junior_bedroom_lounge.jpg',
+      'pullman_junior_bed_window.jpg',
+      'pullman_junior_bath.jpg',
+      'pullman_junior_lounge_sofa.jpg',
+    ],
     windowView: 'paris', // view_paris_day / view_paris_night
   },
 ];
