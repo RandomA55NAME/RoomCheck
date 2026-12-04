@@ -10,6 +10,7 @@ import { buildGhSuite } from './ghSuite.js';
 import { buildGhExecSuite } from './ghExecSuite.js';
 import { buildPullmanSupTwin } from './pullmanSupTwin.js';
 import { buildPullmanClassicTwin } from './pullmanClassicTwin.js';
+import { buildPullmanJuniorSuite } from './pullmanJuniorSuite.js';
 
 export const BUILDERS = {
   jwKing: buildJwKing,
@@ -22,6 +23,7 @@ export const BUILDERS = {
   ghExecSuite: buildGhExecSuite,
   pullmanSupTwin: buildPullmanSupTwin,
   pullmanClassicTwin: buildPullmanClassicTwin,
+  pullmanJuniorSuite: buildPullmanJuniorSuite,
 };
 
 // Short links: roomcheck…/#g-suite opens straight into that room.
@@ -36,6 +38,7 @@ export const ROOM_HASH = {
   ghExecSuite: 'g-executive-suite',
   pullmanSupTwin: 'pullman-superior-twin',
   pullmanClassicTwin: 'pullman-classic-twin-garden-view',
+  pullmanJuniorSuite: 'pullman-junior-suite-king-sofa-bed',
 };
 
 // Built room contexts used only for their plan data (floor-plan comparison,

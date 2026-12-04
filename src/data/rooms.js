@@ -219,4 +219,30 @@ export const rooms = [
     ],
     windowView: 'garden',
   },
+
+  {
+    key: 'pullmanJuniorSuite',
+    name: 'Junior Suite, 1 King Bed with Sofa Bed',
+    listedSize: '43 m²',
+    size3d: [4.8, 8.96, 2.6], // listing gives only the area; width × length is modelled (see notes/room-layouts.md)
+    beds: '1 King (est. 1.93 × 2.03 m) + 1 sofa bed for 2',
+    maxGuests: 4,
+    facts: [
+      '43 m² / 462 sq ft',
+      'Max 4 guests: 1 king bed + 1 sofa bed for 2 people',
+      'Two separate rooms: bedroom + lounge',
+      '2 TVs, mini-fridge, Nespresso machine, tea and Wi-Fi',
+      'Bathroom with tub + rain shower, Clarins products, separate WC',
+      'Bathrobes, slippers and safe',
+    ],
+    warnings: [
+      'Accor\u2019s pages disagree on the size: the room list and booking page say 43 m² / 462 sq ft, but the suite\u2019s own detail page text says 35 m² (377 sq ft). The model uses 43 m². Ask the hotel to confirm before you book.',
+      'The listing does not publish this suite\u2019s width × length, ceiling height, bed or sofa-bed sizes or furniture positions. The 3D footprint (4.80 × 8.96 m = 43 m²), the 1.93 × 2.03 m king bed, the 2.6 m ceiling and the layout are model estimates, not an official floor plan.',
+      'The room list says \u201c1 sofa bed for 2 people\u201d, but one Accor listing shows a single sofa bed. The max of 4 guests only works if the sofa bed sleeps two, so confirm this when you book.',
+      'The listing does not say which view this suite has. (The separate Junior Suite with Eiffel Tower view is a different room category.) The window shows an illustrative Paris panorama, so ask the hotel what you will actually see.',
+      'Accor\u2019s listing for this suite carries an \u201caccessible room\u201d tag but does not say what is adapted. The bathroom has a tub and a separate WC, so ask the hotel before booking if you need step-free access.',
+    ],
+    photos: ['pullman_junior_suite_placeholder.jpg'], // placeholder: real listing photos not added yet
+    windowView: 'paris', // view_paris_day / view_paris_night
+  },
 ];

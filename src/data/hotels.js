@@ -49,9 +49,9 @@ export const hotels = [
     address: '18 Avenue de Suffren (entrance 22 Rue Jean Rey) · 350 m from the Eiffel Tower',
     lat: 48.855976,
     lon: 2.293221,
-    roomTypes: ['pullmanSupTwin', 'pullmanClassicTwin'], // separately modelled 26 m² twin-room categories
+    roomTypes: ['pullmanSupTwin', 'pullmanClassicTwin', 'pullmanJuniorSuite'], // separately modelled 26 m² twin rooms + the 43 m² Junior Suite
     officialLink: 'https://pullman.accor.com/en/hotels/paris/7229.html',
     factsLine: '11 floors · 430 rooms · most with a balcony · 10 accessible rooms',
-    note: '🛏 3D room models: Classic Twin · Garden View (26 m²) and Superior Twin · Eiffel Tower View (26 m²). Other room categories are not modelled yet.',
+    note: '🛏 3D room models: Classic Twin · Garden View (26 m²), Superior Twin · Eiffel Tower View (26 m²) and Junior Suite · King + Sofa Bed (43 m²). Other room categories are not modelled yet.',
   },
 ];
