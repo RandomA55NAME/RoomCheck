@@ -29,6 +29,7 @@ const VIEW_FILES = {
   city: { day: 'assets/view_day.jpg', night: 'assets/view_night.jpg' },
   sea: { day: 'assets/view_sea_day.jpg', night: 'assets/view_sea_night.jpg' },
   paris: { day: 'assets/view_paris_day.jpg', night: 'assets/view_paris_night.jpg' },
+  garden: { day: 'assets/view_garden_day.jpg', night: 'assets/view_garden_night.jpg' },
 };
 
 export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHotel, getRoom, onSwitchRoom, onOpenPlans }) {
@@ -317,7 +318,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     ctx = (BUILDERS[key] || buildTestRoom)({ bed: bedType });
     scene.add(ctx.group);
 
-    viewKind = room?.windowView === 'sea' ? 'sea' : room?.windowView === 'paris' ? 'paris' : 'city';
+    viewKind = room?.windowView === 'sea' ? 'sea' : room?.windowView === 'paris' ? 'paris' : room?.windowView === 'garden' ? 'garden' : 'city';
 
     // Aim the sun through the window side.
     const sideWindow = ctx.winLines.length && ctx.winLines[0][1] !== ctx.winLines[0][3];

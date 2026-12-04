@@ -190,4 +190,33 @@ export const rooms = [
     ],
     windowView: 'paris', // view_paris_day / view_paris_night
   },
+
+  {
+    key: 'pullmanClassicTwin',
+    name: 'Classic Twin, Garden View',
+    listedSize: '26 m²',
+    size3d: [3.7, 7.03, 2.6], // modelled 26 m² footprint; hotel does not publish internal dimensions
+    beds: '2 Single beds (estimated 1.0 × 2.0 m each)',
+    maxGuests: 2,
+    facts: [
+      '26 m² / 280 sq ft',
+      'Max 2 guests, 2 single beds',
+      'Garden view · no balcony',
+      'Tea/coffee, kettle, espresso machine, mini-fridge and mineral water',
+      'Desk, safe, free Wi-Fi, air conditioning and rainfall-effect shower',
+    ],
+    warnings: [
+      'The hotel publishes the 26 m² area and two-single-bed option, but not the exact room width × length, ceiling height or bed measurements. The 3D footprint (3.70 × 7.03 m) and 1.0 × 2.0 m beds are model estimates, not an official floor plan.',
+      'The room is the 26 m² Classic Garden View category, not the separate 27 m² Classic Garden Balcony. The model does not include a balcony.',
+      'The hotel’s text describes a rainfall-effect shower; its room gallery shows a bath with a glass shower screen. The model follows the photographed bath/shower arrangement, which may vary by assigned room.',
+      'The garden panorama is an illustrative 3D background, not a verified view from a specific room. The hotel describes the view as garden-facing but does not publish a 360° view.',
+    ],
+    photos: [
+      'pullman_sup_twin_bed.jpg',
+      'pullman_sup_twin_desk.jpg',
+      'pullman_sup_twin_desk2.jpg',
+      'pullman_sup_twin_bath.jpg',
+    ],
+    windowView: 'garden',
+  },
 ];
