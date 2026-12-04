@@ -267,3 +267,6 @@ button { color: inherit; }
   .rcx-compare-room-head img { height: 58px; }
   .rcx-compare-room-head strong { font-size: 10px; }
 }
+
+.rcx-studio-link { display: inline-flex; align-items: center; gap: 12px; margin-top: 18px; padding-bottom: 7px; border-bottom: 1px solid var(--rcx-gold-light); color: var(--rcx-ink); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.rcx-studio-link span { color: var(--rcx-gold); }

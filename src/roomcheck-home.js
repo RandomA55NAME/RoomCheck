@@ -213,7 +213,7 @@ function renderCompare() {
   return `
     <section class="rcx-section rcx-compare-section" id="compare">
       <div class="rcx-section-topline"><p class="rcx-eyebrow">THE COMPARISON STUDIO</p><span>UP TO 3 ROOMS</span></div>
-      <div class="rcx-section-heading"><div><h2>Two rooms.<br /><em>One clearer choice.</em></h2><p>Add rooms from the collection to compare their listing details in one place.</p></div><div class="rcx-compare-count"><strong>${items.length.toString().padStart(2, '0')}</strong><span>ROOMS SELECTED</span></div></div>
+      <div class="rcx-section-heading"><div><h2>Two rooms.<br /><em>One clearer choice.</em></h2><p>Add rooms from the collection to compare their listing details in one place.</p><a class="rcx-studio-link" href="compare.html">Open the full Comparison Studio <span>↗</span></a></div><div class="rcx-compare-count"><strong>${items.length.toString().padStart(2, '0')}</strong><span>ROOMS SELECTED</span></div></div>
       <div class="rcx-compare-content" id="rcx-compare-content">${renderComparisonContent(items)}</div>
     </section>`;
 }
