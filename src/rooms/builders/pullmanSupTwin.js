@@ -51,7 +51,7 @@ export function buildPullmanTwin({ key, name, spotLabel = 'Bedroom', eiffelPhoto
   partitionX(ctx, bathW, 0, bathL, [bathDoor]);
   partitionZ(ctx, bathL, 0, bathW + T / 2);
   entryDoor(ctx, doorX[0], doorX[1]);
-  ctx.doorAt('z', bathW, bathDoor[0], bathDoor[1], 1); // swings into the corridor
+  ctx.doorAt('z', bathW, bathDoor[0], bathDoor[1], 1, { reverse: true }); // swings into the bathroom, clear of the corridor
 
   /* ---------------------------------------------------------- bathroom */
   // Brown wood-look wall tiles on every bathroom wall face.

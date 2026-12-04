@@ -458,6 +458,7 @@ export function createParisStage({ renderer, toast, onSelectHotel }) {
   addLabel(champC.x, 30, champC.z, 'Champ de Mars');
   addLabel(rc.x + U.x * 600, 20, rc.z + U.y * 600, 'Seine');
 
+  let hotelGroup = null; // hidden while a room's window view is captured
   /* ------------------------------------------- Pullman Paris Tour Eiffel */
   const hotelPins = [];
   const hoverables = [];
@@ -485,6 +486,7 @@ export function createParisStage({ renderer, toast, onSelectHotel }) {
     g.position.set(HOTEL.x, 0, HOTEL.z);
     g.rotation.y = RIVER_YAW; // long side parallel to the Seine, balconies toward it
     scene.add(g);
+    hotelGroup = g;
 
     const hitBox = new THREE.Mesh(new THREE.BoxGeometry(100, 42, 60), new THREE.MeshBasicMaterial({ visible: false }));
     hitBox.position.set(HOTEL.x, 21, HOTEL.z);
@@ -623,7 +625,26 @@ export function createParisStage({ renderer, toast, onSelectHotel }) {
     if (hit && onSelectHotel) onSelectHotel(hit.hotel);
   };
 
+  /* ---------------------------------------------------- room window view */
+  // The Eiffel-view room looks out on THIS 3D Paris: a 360° cube snapshot
+  // from the Pullman's position at a high floor, just in front of the hotel
+  // on the tower side. The hotel itself is hidden for the shot.
+  const viewRT = new THREE.WebGLCubeRenderTarget(1024);
+  viewRT.texture.colorSpace = THREE.SRGBColorSpace;
+  const viewCam = new THREE.CubeCamera(1, 6000, viewRT);
+  function renderWindowView(hotelKey, { height = 30 } = {}) {
+    const dx = TOWER.x - HOTEL.x;
+    const dz = TOWER.z - HOTEL.z;
+    const d = Math.hypot(dx, dz) || 1;
+    viewCam.position.set(HOTEL.x + (dx / d) * 16, height, HOTEL.z + (dz / d) * 16);
+    if (hotelGroup) hotelGroup.visible = false;
+    viewCam.update(renderer, scene);
+    if (hotelGroup) hotelGroup.visible = true;
+    return { texture: viewRT.texture, dir: { x: dx / d, z: dz / d } };
+  }
+
   return {
+    renderWindowView,
     scene,
     camera,
     controls,

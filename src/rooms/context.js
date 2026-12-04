@@ -230,7 +230,9 @@ export function makeRoomContext(def) {
   // Hinged door in a wall. axis 'z' = door in an X wall (panel runs along Z);
   // wallAt = the wall's x; from/to = the gap extent along the wall; swingSide
   // -1/+1 chooses which way the panel swings.
-  function doorAt(axis, wallAt, from, to, swingSide = 1) {
+  // opts.reverse: swing the other way (e.g. into a bathroom on the −x side
+  // instead of out into the corridor).
+  function doorAt(axis, wallAt, from, to, swingSide = 1, { reverse = false } = {}) {
     const width = to - from;
     const hinge = new THREE.Group();
     const panelMat = new THREE.MeshStandardMaterial({ color: 0x7a5c3a, roughness: 0.6 });
@@ -265,6 +267,7 @@ export function makeRoomContext(def) {
       from,
       to,
       swingSide,
+      openDir: reverse ? -1 : 1,
     };
     doors.push(entry);
     group.add(hinge);
@@ -278,7 +281,7 @@ export function makeRoomContext(def) {
       const cx = d.cx ?? (d.axis === 'z' ? d.hinge.position.x : (d.from + d.to) / 2);
       const cz = d.axis === 'z' ? (d.from + d.to) / 2 : d.hinge.position.z;
       const dist = Math.hypot(playerPos.x - cx, playerPos.z - cz);
-      d.target = dist < 1.5 ? Math.PI / 2.2 * d.swingSide : 0;
+      d.target = dist < 1.5 ? (Math.PI / 2.2) * d.swingSide * (d.openDir ?? 1) : 0;
       // Smooth swing.
       d.angle += (d.target - d.angle) * Math.min(dt * 6, 1);
       d.hinge.rotation.y = d.angle;

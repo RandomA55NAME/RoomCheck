@@ -66,6 +66,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   // photo still provides the soft reflections / lighting (environment).
   let liveCity = false;
   let windowOut = { x: 0, z: 1 }; // room-space direction out of the window
+  let viewTurn = 0; // extra turn (radians) so a landmark sits where the listing photos show it
   function applyView() {
     const v = views[currentView];
     if (!v || !v.tex) return;
@@ -84,8 +85,9 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     // the hotel toward the Twin Towers.
     const angOut = Math.atan2(windowOut.x, windowOut.z);
     const angCity = Math.atan2(view.dir.x, view.dir.z);
-    // (+12° so the towers sit in a glass pane, not behind a centre mullion)
-    scene.backgroundRotation.set(0, angOut - angCity + 0.21, 0);
+    // (+12° by default so a landmark sits in a glass pane, not behind a
+    // centre mullion; rooms can set their own turn with viewTurn)
+    scene.backgroundRotation.set(0, angOut - angCity + (viewTurn || 0.21), 0);
   }
   // Preload both city views so day/night switches are instant.
   getView('city', 'day');
@@ -127,6 +129,8 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
 
   let ctx = null;
   let walk = null;
+  let spawnAt = null; // where the player appeared in this room
+  let doorsLive = false; // doors react once the player has moved off the spawn
   let walkPad = null;
   let padShown = true; // walk pad visibility, kept across room rebuilds
   // StayFit Lab layer: created below, registered in this slot so the R/Esc
@@ -340,7 +344,8 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     scene.add(ctx.group);
 
     viewKind = room?.windowView === 'sea' ? 'sea' : room?.windowView === 'paris' ? 'paris' : room?.windowView === 'garden' ? 'garden' : 'city';
-    liveCity = room?.windowView === 'kl' && !!getCityView;
+    liveCity = (room?.windowView === 'kl' || room?.windowView === 'eiffel') && !!getCityView;
+    viewTurn = room?.viewTurn || 0;
     scene.backgroundRotation.set(0, 0, 0);
     {
       const w = ctx.winLines[0];
@@ -365,6 +370,8 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       start: ctx.start || { x: ctx.W / 2, z: 0.6, yaw: Math.PI }, // yaw π = facing +z, into the room
     });
     walk.setViewer(panel.viewer);
+    spawnAt = { x: walk.playerPos.x, z: walk.playerPos.z };
+    doorsLive = false;
     walk.setFloor(ctx.group.children.find((c) => c.isMesh && c.geometry?.type === 'PlaneGeometry'));
     walk.attach();
     walk.onTight = () => {
@@ -457,7 +464,10 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       spots.update(capped);
       measure.update();
       if (ctx && walk) {
-        ctx.updateDoors({ x: walk.playerPos.x, z: walk.playerPos.z }, capped);
+        // Doors stay shut until the player starts walking, so nothing swings
+        // open by itself right in front of you when you arrive in a room.
+        if (!doorsLive && spawnAt && Math.hypot(walk.playerPos.x - spawnAt.x, walk.playerPos.z - spawnAt.z) > 0.3) doorsLive = true;
+        ctx.updateDoors(doorsLive ? { x: walk.playerPos.x, z: walk.playerPos.z } : { x: 1e4, z: 1e4 }, capped);
         minimap.draw(ctx, { x: walk.playerPos.x, z: walk.playerPos.z, yaw: walk.yaw });
       }
     },

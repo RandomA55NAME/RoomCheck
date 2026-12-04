@@ -282,7 +282,12 @@ const stages = {
     getRoom: () => state.room,
     onOpenPlans: (hotel) => openPlans(hotel, (room) => enterRoom(hotel, room)),
     // KL rooms look out on the 3D KL city itself (see city/kl.js).
-    getCityView: (hotelKey) => (hotelKey === 'jw' || hotelKey === 'mea' ? klStage.renderWindowView(hotelKey, { height: hotelKey === 'mea' ? 85 : 70 }) : null),
+    // KL rooms look out on the 3D KL city; the Pullman's Eiffel-view room on the 3D Paris.
+    getCityView: (hotelKey) => {
+      if (hotelKey === 'jw' || hotelKey === 'mea') return klStage.renderWindowView(hotelKey, { height: hotelKey === 'mea' ? 85 : 70 });
+      if (hotelKey === 'pullman') return parisStage.renderWindowView(hotelKey, { height: 34 });
+      return null;
+    },
     // "Compare other rooms here": switch room type without leaving the room stage.
     onSwitchRoom: (room) => {
       state.room = room;

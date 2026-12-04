@@ -185,6 +185,7 @@ export const rooms = [
       'Accor lists the views for this room as \u201cGarden View or Historic side view\u201d even though the room name says Eiffel Tower View. Ask the hotel to confirm the view when you book.',
       'The listing does not publish this room\u2019s width × length, the bed sizes or the ceiling height. The 3D model uses 3.70 × 7.03 m (= 26 m²), 1.0 × 2.0 m beds and a 2.6 m ceiling, so check measurements with the hotel.',
       'No balcony is listed for this room type (the Deluxe rooms have one).',
+      'The window view is drawn from RoomCheck\u2019s own 3D Paris map, from the hotel\u2019s real position at a high floor, with the Eiffel Tower off to the desk side as in the listing photos. Rooms differ, so ask for a tower-facing high floor.',
     ],
     photos: [
       'pullman_sup_twin_bed.jpg',
@@ -194,7 +195,8 @@ export const rooms = [
       'pullman_sup_twin_bath.jpg',
       'pullman_view_eiffel.jpg',
     ],
-    windowView: 'paris', // view_paris_day / view_paris_night
+    windowView: 'eiffel', // live 3D Paris from the hotel, see city/paris.js
+    viewTurn: 0.4, // tower off to the desk side of the window, as in the desk photos
   },
 
   {
@@ -230,7 +232,7 @@ export const rooms = [
     key: 'pullmanJuniorSuite',
     name: 'Junior Suite, 1 King Bed with Sofa Bed',
     listedSize: '43 m²',
-    size3d: [4.8, 8.96, 2.6], // listing gives only the area; width × length is modelled (see notes/room-layouts.md)
+    size3d: [5.4, 7.97, 2.6], // listing gives only the area; width × length is modelled (see notes/room-layouts.md)
     beds: '1 King (est. 1.93 × 2.03 m) + 1 sofa bed for 2',
     maxGuests: 4,
     facts: [
@@ -243,11 +245,11 @@ export const rooms = [
     ],
     warnings: [
       'Accor\u2019s pages disagree on the size: the room list and booking page say 43 m² / 462 sq ft, but the suite\u2019s own detail page text says 35 m² (377 sq ft). The model uses 43 m². Ask the hotel to confirm before you book.',
-      'The listing does not publish this suite\u2019s width × length, ceiling height, bed or sofa-bed sizes or furniture positions. The 3D footprint (4.80 × 8.96 m = 43 m²), the 1.93 × 2.03 m king bed, the 2.6 m ceiling and the layout are model estimates, not an official floor plan.',
+      'The listing does not publish this suite\u2019s width × length, ceiling height, bed or sofa-bed sizes or furniture positions. The 3D footprint (5.40 × 7.97 m = 43 m²), the 1.93 × 2.03 m king bed, the 2.6 m ceiling and the layout are model estimates, not an official floor plan.',
       'The room list says \u201c1 sofa bed for 2 people\u201d, but one Accor listing shows a single sofa bed. The max of 4 guests only works if the sofa bed sleeps two, so confirm this when you book.',
       'The listing does not say which view this suite has. (The separate Junior Suite with Eiffel Tower view is a different room category.) The window shows an illustrative Paris panorama, so ask the hotel what you will actually see.',
-      'Accor\u2019s listing for this suite carries an \u201caccessible room\u201d tag but does not say what is adapted. The photos show a walk-in shower with grab bars, but the WC is separate and in the model the king bed leaves only about 0.5 m on each side, so a wheelchair reaches the foot of the bed but not the bedside. Ask the hotel before booking if you need step-free access or a side transfer.',
-      'The 3D layout follows the six listing photos: the bathroom opens off the bedroom (walk-in shower, double vanity, frosted-blind glass panel), the lounge has a desk + TV and a light-blue sofa bed, and the bedroom has a wall TV and an armchair by the window. Accor publishes no floor plan, so the entry hall, WC, wardrobe and room dimensions are estimates.',
+      'Accor\u2019s listing for this suite carries an \u201caccessible room\u201d tag but does not say what is adapted. The photos show a walk-in shower with grab bars, but the WC is separate and small. In the model the king bed has about 1 m of floor on the window side (as in the bed & window photo) and about 0.6 m by the bathroom glass, so a wheelchair transfer works only from the window side. Ask the hotel before booking if you need step-free access.',
+      'The 3D layout follows the six listing photos: the bathroom opens off the bedroom (walk-in shower, double vanity, frosted-blind glass panel), the lounge has a desk + TV and a light-blue sofa bed, and the bedroom has a wall TV and an armchair by the window. Accor publishes no floor plan, so the entry hall, WC, wardrobe and room dimensions are estimates (the hall is kept compact so the lounge and bedroom get the space the photos show).',
       'The bathroom photos show a walk-in shower with grab bars and a double vanity but no tub, while Accor\u2019s text says tub + rain shower. The model follows the photos (walk-in shower, no tub), so ask the hotel which one your room has. The photo labelled \u201colder decor\u201d shows a different furnishing (sofa under the window), so it has no 3D spot.',
     ],
     photos: [
