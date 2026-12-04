@@ -570,6 +570,7 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     ? 'Drag to orbit · pinch to zoom · tap a hotel'
     : 'Drag to orbit · right-drag to pan · scroll to zoom · click a hotel';
 
+  const pinDots = []; // hidden while a room's window view is captured
   for (const key of ['jw', 'mea']) {
     const hotel = hotels.find((h) => h.key === key);
     const pos = key === 'jw' ? { x: JW.x, z: JW.z, y: 165 } : { x: MEA.x, z: MEA.z, y: 175 };
@@ -590,6 +591,7 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     );
     pin.position.set(pos.x, pos.y + 14, pos.z);
     scene.add(pin);
+    pinDots.push(pin);
   }
 
   // Landmark labels join the same layer.
@@ -766,7 +768,30 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     });
   }
 
+  /* ---------------------------------------------------- room window view */
+  // KL rooms look out on THIS 3D city: a 360° cube snapshot taken from the
+  // hotel's own position, at a room's floor height, just outside the facade
+  // that faces the Petronas Twin Towers. No photo or HDRI needed, and it
+  // follows day / night because the scene is always in the current mode.
+  const viewRT = new THREE.WebGLCubeRenderTarget(1024);
+  viewRT.texture.colorSpace = THREE.SRGBColorSpace;
+  const viewCam = new THREE.CubeCamera(1, 6000, viewRT);
+  function renderWindowView(hotelKey, { height = 75 } = {}) {
+    const base = hotelKey === 'mea' ? MEA : JW;
+    const T = landmarksPos.towers;
+    const dx = T.x - base.x;
+    const dz = T.z - base.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const off = hotelKey === 'mea' ? 22 : 26; // half the tower depth + a little
+    viewCam.position.set(base.x + (dx / d) * off, height, base.z + (dz / d) * off);
+    for (const p of pinDots) p.visible = false;
+    viewCam.update(renderer, scene);
+    for (const p of pinDots) p.visible = true;
+    return { texture: viewRT.texture, dir: { x: dx / d, z: dz / d } };
+  }
+
   return {
+    renderWindowView,
     scene,
     camera,
     controls,

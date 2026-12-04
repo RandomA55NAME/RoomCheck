@@ -32,7 +32,7 @@ const VIEW_FILES = {
   garden: { day: 'assets/view_garden_day.jpg', night: 'assets/view_garden_night.jpg' },
 };
 
-export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHotel, getRoom, onSwitchRoom, onOpenPlans }) {
+export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHotel, getRoom, onSwitchRoom, onOpenPlans, getCityView }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd4ff); // until the view photo loads
 
@@ -61,11 +61,31 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   }
   let viewKind = 'city';
   let currentView = '';
+  // windowView 'kl': the window shows the live 3D KL city (a cube snapshot
+  // from the hotel's position, see city/kl.js) instead of a photo. The city
+  // photo still provides the soft reflections / lighting (environment).
+  let liveCity = false;
+  let windowOut = { x: 0, z: 1 }; // room-space direction out of the window
   function applyView() {
     const v = views[currentView];
     if (!v || !v.tex) return;
-    scene.background = v.tex;
+    if (!liveCity) scene.background = v.tex;
     scene.environment = v.env;
+  }
+  function showLiveCity() {
+    const hotel = getHotel && getHotel();
+    const view = getCityView && hotel ? getCityView(hotel.key) : null;
+    if (!view) {
+      liveCity = false;
+      return;
+    }
+    scene.background = view.texture;
+    // Turn the snapshot so looking out of this room's window = looking from
+    // the hotel toward the Twin Towers.
+    const angOut = Math.atan2(windowOut.x, windowOut.z);
+    const angCity = Math.atan2(view.dir.x, view.dir.z);
+    // (+12° so the towers sit in a glass pane, not behind a centre mullion)
+    scene.backgroundRotation.set(0, angOut - angCity + 0.21, 0);
   }
   // Preload both city views so day/night switches are instant.
   getView('city', 'day');
@@ -93,6 +113,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   function applyDayNight(day) {
     currentView = `${viewKind}-${day ? 'day' : 'night'}`;
     getView(viewKind, day ? 'day' : 'night');
+    if (liveCity) showLiveCity();
     applyView();
     sun.intensity = day ? 2.6 : 0;
     hemi.intensity = day ? 0.7 : 0.18;
@@ -319,6 +340,14 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     scene.add(ctx.group);
 
     viewKind = room?.windowView === 'sea' ? 'sea' : room?.windowView === 'paris' ? 'paris' : room?.windowView === 'garden' ? 'garden' : 'city';
+    liveCity = room?.windowView === 'kl' && !!getCityView;
+    scene.backgroundRotation.set(0, 0, 0);
+    {
+      const w = ctx.winLines[0];
+      if (!w) windowOut = { x: 0, z: 1 };
+      else if (w[1] === w[3]) windowOut = { x: 0, z: w[1] > ctx.L / 2 ? 1 : -1 };
+      else windowOut = { x: w[0] > ctx.W / 2 ? 1 : -1, z: 0 };
+    }
 
     // Aim the sun through the window side.
     const sideWindow = ctx.winLines.length && ctx.winLines[0][1] !== ctx.winLines[0][3];

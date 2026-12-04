@@ -281,6 +281,8 @@ const stages = {
     getHotel: () => state.hotel,
     getRoom: () => state.room,
     onOpenPlans: (hotel) => openPlans(hotel, (room) => enterRoom(hotel, room)),
+    // KL rooms look out on the 3D KL city itself (see city/kl.js).
+    getCityView: (hotelKey) => (hotelKey === 'jw' || hotelKey === 'mea' ? klStage.renderWindowView(hotelKey, { height: hotelKey === 'mea' ? 85 : 70 }) : null),
     // "Compare other rooms here": switch room type without leaving the room stage.
     onSwitchRoom: (room) => {
       state.room = room;

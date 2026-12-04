@@ -17,9 +17,10 @@ export const rooms = [
     ],
     warnings: [
       'Listing says both "No window" and "Windows, soundproof". Walk to the curtain wall and judge for yourself.',
+      'The window view is drawn from RoomCheck\u2019s own 3D KL map, from the hotel\u2019s real position, turned toward the Petronas Twin Towers. The listing does not say which way a room faces or which floor you get, so ask for a KLCC-facing high floor if the view matters.',
     ],
     photos: ['jw_king_bed.jpg', 'jw_king_bath.jpg'],
-    windowView: 'city', // view_day / view_night
+    windowView: 'kl', // live 3D KL city view (city/kl.js)
   },
   {
     key: 'jwTwin',
@@ -37,9 +38,10 @@ export const rooms = [
     warnings: [
       'Same "No window" / "Windows, soundproof" contradiction.',
       'Not mobility accessible (no accessible tub or roll-in shower).',
+      'The window view is drawn from RoomCheck\u2019s own 3D KL map, from the hotel\u2019s real position, turned toward the Petronas Twin Towers. The listing does not say which way a room faces or which floor you get, so ask for a KLCC-facing high floor if the view matters.',
     ],
     photos: ['jw_twin_bed.jpg', 'jw_king_bath.jpg'], // same bathroom design
-    windowView: 'city',
+    windowView: 'kl',
   },
   {
     key: 'jwStudio',
@@ -54,9 +56,11 @@ export const rooms = [
       'Table seats 4, sofa, work desk',
       'Marble bathroom, oversized bathtub + shower',
     ],
-    warnings: [],
+    warnings: [
+      'The window view is drawn from RoomCheck\u2019s own 3D KL map, from the hotel\u2019s real position, turned toward the Petronas Twin Towers. The listing does not say which way a room faces or which floor you get, so ask for a KLCC-facing high floor if the view matters.',
+    ],
     photos: ['jw_studio.jpg'],
-    windowView: 'city',
+    windowView: 'kl',
   },
   {
     key: 'mea1br',
@@ -71,9 +75,11 @@ export const rooms = [
       'Separate living room, dining & kitchen',
       'Floor-to-ceiling soundproof windows',
     ],
-    warnings: [],
+    warnings: [
+      'The window view is drawn from RoomCheck\u2019s own 3D KL map, from the hotel\u2019s real position, turned toward the Petronas Twin Towers. The listing does not say which way a room faces or which floor you get, so ask for a KLCC-facing high floor if the view matters.',
+    ],
     photos: ['mea_bedroom.jpg', 'mea_living.jpg', 'mea_kitchen.jpg', 'mea_bathroom.jpg'],
-    windowView: 'city',
+    windowView: 'kl',
   },
   {
     key: 'ghDeluxe',

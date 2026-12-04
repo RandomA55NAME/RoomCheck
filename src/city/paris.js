@@ -146,50 +146,88 @@ export function createParisStage({ renderer, toast, onSelectHotel }) {
   }
 
   /* --------------------------------------------------- Haussmann blocks */
+  // A dense street grid aligned with the Champ de Mars, like the real 7th and
+  // 16th arrondissements: every block is packed with 6–8 storey stone
+  // buildings (varied widths + cornice heights, zinc mansard roofs), cut by
+  // streets, with tree-lined boulevards. Grid coords: a = along the Champ de
+  // Mars axis (V), b = across it.
   const champAlong = (x, z) => (x - champC.x) * V.x + (z - champC.z) * V.y;
   const champAcross = (x, z) => (x - champC.x) * V.y - (z - champC.z) * V.x;
+  const abToXZ = (a, b) => ({ x: a * V.x + b * V.y, z: a * V.y - b * V.x });
+  const PA = 118; // grid pitch along V (block + street)
+  const PB = 92; // grid pitch across V
+  const STREET = 16;
+  const REACH = 1650; // blocks out to here; the fog takes over beyond
+  // Ground kept free of buildings: river + quais, Champ de Mars, tower, Trocadéro, hotel.
+  const freeAt = (x, z, r) =>
+    Math.abs(riverDist(x, z)) < RIVER_W / 2 + 34 + r ||
+    (Math.abs(champAlong(x, z)) < CHAMP_LEN / 2 + 30 && Math.abs(champAcross(x, z)) < CHAMP_W / 2 + 22 + r) ||
+    Math.hypot(x - TOWER.x, z - TOWER.z) < 140 + r ||
+    Math.hypot(x - TROCA.x - 60, z - TROCA.z - 60) < 220 + r ||
+    Math.hypot(x - HOTEL.x, z - HOTEL.z) < 62 + r;
+  let rnd = 20251204; // seeded, so the city looks the same on every visit
+  const rand = () => ((rnd = (rnd * 1664525 + 1013904223) >>> 0) / 4294967296);
   {
-    const COUNT = 420;
-    const STONE = [0xe8dcc4, 0xe2d5bb, 0xede3cf, 0xd9cdb3, 0xe5dac6, 0xdcd2bf];
+    const MAX = 4200;
+    const STONE = [0xe8dcc4, 0xe2d5bb, 0xede3cf, 0xd9cdb3, 0xe5dac6, 0xdcd2bf, 0xf0e6d2, 0xd3c6ab];
     const bodyGeo = new THREE.BoxGeometry(1, 1, 1);
     bodyGeo.translate(0, 0.5, 0);
-    const bodies = new THREE.InstancedMesh(bodyGeo, cityMat(0xffffff, { win: 1, roughness: 0.85 }), COUNT);
-    // Grey-blue zinc mansard roofs on top of each block.
+    const bodies = new THREE.InstancedMesh(bodyGeo, cityMat(0xffffff, { win: 1, roughness: 0.85 }), MAX);
+    // Grey-blue zinc mansard roofs on top of each building.
     const roofGeo = new THREE.CylinderGeometry(0.42, 0.62, 1, 4, 1);
     roofGeo.rotateY(Math.PI / 4);
     roofGeo.translate(0, 0.5, 0);
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x6f7a86, roughness: 0.6, metalness: 0.2 });
     nightMats.push({ mat: roofMat, day: 0x6f7a86, night: 0x242a34 });
-    const roofs = new THREE.InstancedMesh(roofGeo, roofMat, COUNT);
+    const roofs = new THREE.InstancedMesh(roofGeo, roofMat, MAX);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), CHAMP_YAW);
     const pos = new THREE.Vector3();
     const scale = new THREE.Vector3();
     const color = new THREE.Color();
     let placed = 0;
-    for (let tries = 0; placed < COUNT && tries < 12000; tries++) {
-      const x = (Math.random() - 0.5) * 3200;
-      const z = (Math.random() - 0.5) * 3200;
-      const w = 40 + Math.random() * 45;
-      const d = 30 + Math.random() * 35;
-      const r = Math.max(w, d) / 2;
-      if (Math.abs(riverDist(x, z)) < RIVER_W / 2 + 36 + r) continue; // river + quais
-      if (Math.abs(champAlong(x, z)) < CHAMP_LEN / 2 + 30 && Math.abs(champAcross(x, z)) < CHAMP_W / 2 + 20 + r) continue;
-      if (Math.hypot(x - TOWER.x, z - TOWER.z) < 150 + r) continue;
-      if (Math.hypot(x - TROCA.x - 60, z - TROCA.z - 60) < 230 + r) continue;
-      if (Math.hypot(x - HOTEL.x, z - HOTEL.z) < 75 + r) continue;
-      const h = 20 + Math.random() * 7; // Haussmann cornice line
+    const put = (a, b, w, d, h) => {
+      const { x, z } = abToXZ(a, b);
+      if (placed >= MAX || freeAt(x, z, Math.max(w, d) * 0.5)) return;
       pos.set(x, 0, z);
       scale.set(w, h, d);
       m.compose(pos, q, scale);
       bodies.setMatrixAt(placed, m);
-      color.setHex(STONE[Math.floor(Math.random() * STONE.length)]);
+      color.setHex(STONE[Math.floor(rand() * STONE.length)]);
       bodies.setColorAt(placed, color);
       pos.set(x, h, z);
-      scale.set(w, 6, d);
+      scale.set(w * 0.98, 4 + rand() * 3, d * 0.98);
       m.compose(pos, q, scale);
       roofs.setMatrixAt(placed, m);
       placed++;
+    };
+    const nA = Math.ceil(REACH / PA);
+    const nB = Math.ceil(REACH / PB);
+    for (let i = -nA; i < nA; i++) {
+      for (let j = -nB; j < nB; j++) {
+        const a0 = i * PA + STREET / 2;
+        const b0 = j * PB + STREET / 2;
+        const ca = a0 + (PA - STREET) / 2;
+        const cb = b0 + (PB - STREET) / 2;
+        const c = abToXZ(ca, cb);
+        if (Math.hypot(c.x, c.z) > REACH) continue;
+        if (rand() < 0.04) continue; // the odd square / courtyard garden
+        // Two rows of buildings back to back (front + back of the block),
+        // each row split into 2–4 frontages of different widths and heights.
+        const BA = PA - STREET;
+        const BB = PB - STREET;
+        for (const row of [0, 1]) {
+          const n = 2 + Math.floor(rand() * 3);
+          let a = a0;
+          for (let k = 0; k < n; k++) {
+            const w = k === n - 1 ? a0 + BA - a : (BA / n) * (0.75 + rand() * 0.5);
+            const d = BB / 2 - rand() * 4;
+            const h = 19 + rand() * 7 + (rand() < 0.06 ? 8 : 0); // cornice line, a few taller
+            put(a + w / 2, b0 + (row ? BB - d / 2 : d / 2), w - 0.6, d, h);
+            a += w;
+          }
+        }
+      }
     }
     bodies.count = placed;
     roofs.count = placed;
@@ -198,6 +236,142 @@ export function createParisStage({ renderer, toast, onSelectHotel }) {
     if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
     scene.add(bodies, roofs);
   }
+
+  /* ----------------------------------------- streets + boulevard trees */
+  // Asphalt streets on the grid lines (under the river / lawns, which sit
+  // slightly higher), and plane trees along every third street.
+  const streetLines = []; // { o: {x,z}, dir: {x,z} } — also the car routes
+  {
+    const nA = Math.ceil(REACH / PA) + 1;
+    const nB = Math.ceil(REACH / PB) + 1;
+    const yawB = CHAMP_YAW + Math.PI / 2;
+    for (let i = -nA; i <= nA; i++) {
+      const o = abToXZ(i * PA, 0);
+      strip(REACH * 2.2, STREET, roadMat, o.x, o.z, yawB, 0.05);
+      streetLines.push({ o, dir: abToXZ(0, 1), major: i % 3 === 0 });
+    }
+    for (let j = -nB; j <= nB; j++) {
+      const o = abToXZ(0, j * PB);
+      strip(REACH * 2.2, STREET, roadMat, o.x, o.z, CHAMP_YAW, 0.05);
+      streetLines.push({ o, dir: abToXZ(1, 0), major: j % 3 === 0 });
+    }
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x5e8a4a, roughness: 1 });
+    nightMats.push({ mat: leafMat, day: 0x5e8a4a, night: 0x15241a });
+    const treeGeo = new THREE.SphereGeometry(4.2, 7, 5);
+    treeGeo.scale(1, 1.15, 1);
+    treeGeo.translate(0, 7, 0);
+    const pts = [];
+    for (const L of streetLines) {
+      if (!L.major) continue;
+      for (let t = -REACH; t <= REACH; t += 15) {
+        for (const side of [-1, 1]) {
+          const x = L.o.x + L.dir.x * t + L.dir.z * side * (STREET / 2 + 1.5);
+          const z = L.o.z + L.dir.z * t - L.dir.x * side * (STREET / 2 + 1.5);
+          if (Math.hypot(x, z) > REACH || freeAt(x, z, 2)) continue;
+          pts.push(x, z);
+        }
+      }
+    }
+    // Rows of trees along both long sides of the Champ de Mars, too.
+    for (let t = -CHAMP_LEN / 2; t <= CHAMP_LEN / 2; t += 14) {
+      for (const side of [-1, 1]) {
+        const p = { a: t, b: side * (CHAMP_W / 2 + 8) };
+        pts.push(champC.x + p.a * V.x + p.b * V.y, champC.z + p.a * V.y - p.b * V.x);
+      }
+    }
+    const trees = new THREE.InstancedMesh(treeGeo, leafMat, pts.length / 2);
+    const tm = new THREE.Matrix4();
+    for (let k = 0; k < pts.length / 2; k++) {
+      const s = 0.85 + rand() * 0.35;
+      tm.makeScale(s, s, s).setPosition(pts[2 * k], 0, pts[2 * k + 1]);
+      trees.setMatrixAt(k, tm);
+    }
+    scene.add(trees);
+  }
+
+  /* -------------------------------------------------- traffic + boats */
+  // Stylised cars (scaled up so they read from the city view) flowing along
+  // both quais and the boulevards, and bateaux-mouches on the Seine. At
+  // night every car and boat carries a warm light.
+  const movers = []; // { mesh index, o, dir, t, speed, len, hideOff }
+  const CARS = 260;
+  const carGeo = new THREE.BoxGeometry(8, 3.2, 3.8);
+  carGeo.translate(0, 1.8, 0);
+  const carMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.3 });
+  const cars = new THREE.InstancedMesh(carGeo, carMat, CARS);
+  const lampGeo = new THREE.BoxGeometry(9, 1.2, 4.2);
+  lampGeo.translate(0, 2.2, 0);
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd27a });
+  const carLamps = new THREE.InstancedMesh(lampGeo, lampMat, CARS);
+  carLamps.visible = false;
+  const BOATS = 7;
+  const boatGeo = new THREE.BoxGeometry(34, 3, 8);
+  boatGeo.translate(0, 1.6, 0);
+  const deckGeo = new THREE.BoxGeometry(24, 2.6, 6.4);
+  deckGeo.translate(0, 4.4, 0);
+  const boatMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.5 });
+  const deckMat = new THREE.MeshStandardMaterial({ color: 0x9fb8c8, roughness: 0.15, metalness: 0.4, emissive: 0xffd27a, emissiveIntensity: 0 });
+  const boats = new THREE.InstancedMesh(boatGeo, boatMat, BOATS);
+  const decks = new THREE.InstancedMesh(deckGeo, deckMat, BOATS);
+  scene.add(cars, carLamps, boats, decks);
+  {
+    const CAR_COLS = [0xf2f2f2, 0x1d1f24, 0x8a9099, 0xb8bec6, 0x2f4f7f, 0x8c1d22, 0xd8c9a8, 0x3c5a45];
+    const col = new THREE.Color();
+    const quai = (off) => ({ o: { x: rc.x + n.x * off, z: rc.z + n.y * off }, dir: { x: U.x, z: U.y }, len: 2200, road: true });
+    const routes = [];
+    for (const side of [-1, 1]) {
+      // two lanes per quai, opposite directions
+      routes.push({ ...quai(side * (RIVER_W / 2 + 11)), w: 3 }, { ...quai(side * (RIVER_W / 2 + 17)), w: 3, back: true });
+    }
+    for (const L of streetLines) if (L.major) routes.push({ o: L.o, dir: L.dir, len: REACH, road: false, w: 1 }, { o: { x: L.o.x + L.dir.z * 4, z: L.o.z - L.dir.x * 4 }, dir: L.dir, len: REACH, road: false, w: 1, back: true });
+    const wsum = routes.reduce((s, r) => s + r.w, 0);
+    for (let k = 0; k < CARS; k++) {
+      let pick = rand() * wsum;
+      let r = routes[0];
+      for (const x of routes) if ((pick -= x.w) < 0) { r = x; break; }
+      movers.push({ kind: 'car', k, o: r.o, dir: r.dir, len: r.len, check: !r.road, sgn: r.back ? -1 : 1, t: (rand() * 2 - 1) * r.len, speed: 14 + rand() * 10 });
+      col.setHex(CAR_COLS[Math.floor(rand() * CAR_COLS.length)]);
+      cars.setColorAt(k, col);
+    }
+    for (let k = 0; k < BOATS; k++) {
+      const off = (k % 2 ? 1 : -1) * 22;
+      movers.push({ kind: 'boat', k, o: { x: rc.x + n.x * off, z: rc.z + n.y * off }, dir: { x: U.x, z: U.y }, len: 2000, check: false, sgn: k % 2 ? -1 : 1, t: (rand() * 2 - 1) * 2000, speed: 5 + rand() * 2 });
+    }
+    cars.instanceColor.needsUpdate = true;
+  }
+  const mvM = new THREE.Matrix4();
+  const mvQ = new THREE.Quaternion();
+  const mvP = new THREE.Vector3();
+  const mvS = new THREE.Vector3();
+  const Y_AXIS = new THREE.Vector3(0, 1, 0);
+  function moveTraffic(dt) {
+    for (const v of movers) {
+      v.t += v.sgn * v.speed * dt;
+      if (v.t > v.len) v.t -= 2 * v.len;
+      if (v.t < -v.len) v.t += 2 * v.len;
+      const x = v.o.x + v.dir.x * v.t;
+      const z = v.o.z + v.dir.z * v.t;
+      // Boulevard cars dip out of sight where the street meets the river,
+      // the Champ de Mars or the tower (as if turning off).
+      const hide = v.check && (Math.hypot(x, z) > REACH || freeAt(x, z, 0));
+      mvP.set(x, 0, z);
+      mvQ.setFromAxisAngle(Y_AXIS, Math.atan2(-v.dir.z * v.sgn, v.dir.x * v.sgn));
+      mvS.setScalar(hide ? 0 : 1);
+      mvM.compose(mvP, mvQ, mvS);
+      if (v.kind === 'car') {
+        cars.setMatrixAt(v.k, mvM);
+        carLamps.setMatrixAt(v.k, mvM);
+      } else {
+        boats.setMatrixAt(v.k, mvM);
+        decks.setMatrixAt(v.k, mvM);
+      }
+    }
+    cars.instanceMatrix.needsUpdate = true;
+    carLamps.instanceMatrix.needsUpdate = true;
+    boats.instanceMatrix.needsUpdate = true;
+    decks.instanceMatrix.needsUpdate = true;
+  }
+  moveTraffic(0);
 
   /* ------------------------------------------------------------- labels */
   const labelAnchors = [];
@@ -340,6 +514,9 @@ export function createParisStage({ renderer, toast, onSelectHotel }) {
     sun.intensity = day ? 1.9 : 0.25;
     sun.color.set(day ? 0xfff0d6 : 0x8fa8ff);
     bulbMat.emissiveIntensity = day ? 0 : 2.2;
+    carLamps.visible = !day;
+    deckMat.emissiveIntensity = day ? 0 : 0.9;
+    carMat.color.set(day ? 0xffffff : 0x55595f);
     ironMat.emissiveIntensity = day ? 0 : 0.85; // the tower's golden night lighting
     edgeMat.color.set(day ? 0x3e3226 : 0xffd27a);
     for (const e of nightMats) e.mat.color.set(day ? e.day : e.night);
@@ -488,6 +665,7 @@ export function createParisStage({ renderer, toast, onSelectHotel }) {
       }
     },
     update(dt) {
+      moveTraffic(Math.min(dt, 0.1));
       if (introTween) {
         if (introTween.update(dt)) introTween = null;
       } else controls.update();
