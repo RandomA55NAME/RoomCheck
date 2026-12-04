@@ -166,69 +166,155 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
 
   const hoverables = [];
 
+  // Dense Gurney: a wall of tall condos right behind Gurney Drive, then a
+  // street grid (parallel to the coast) packed with terrace-house rows with
+  // orange-red roofs, garden trees and the odd mid-rise condo, like the view
+  // over Pulau Tikus. Frame: s = along the coast, n = metres inland from it.
+  const KC = Math.hypot(1, 0.28);
+  const A = { x: 1 / KC, z: 0.28 / KC }; // along the coast
+  const N = { x: -0.28 / KC, z: 1 / KC }; // inland
+  const O = { x: 0, z: coastZ(0) };
+  const sn = (sv, nv) => ({ x: O.x + A.x * sv + N.x * nv, z: O.z + A.z * sv + N.z * nv });
+  const COAST_YAW = -Math.atan(0.28);
+  const reserved = (x, z, r) =>
+    Math.hypot(x - GHOTEL.x, z - GHOTEL.z) < 95 + r ||
+    Math.hypot(x - 300, z - (coastZ(300) + 100)) < 105 + r ||
+    Math.hypot(x + 330, z - (coastZ(-330) + 100)) < 130 + r ||
+    (z > 1100 && Math.abs(x) < 900); // Penang Hill side stays clear
+  const S_REACH = 1700;
+  const N_FROM = 150; // inland grid starts here
+  const N_TO = 1500;
+  const PS = 104; // street pitch along the coast
+  const PN = 78; // street pitch inland
+  let seedP = 5437902;
+  const rand = () => ((seedP = (seedP * 1664525 + 1013904223) >>> 0) / 4294967296);
   {
     const COLORS = [
       0xd8dde2, 0xc3cbd4, 0xb4bfca, 0xcdd5da, 0xa9b4c0,
       0xe6e9ea, 0xbfc7c2, 0xc2cfc4, 0xa8b6a9, 0xd1d8d3,
     ];
+    const HOUSE = [0xf2ede4, 0xe9e2d4, 0xf4f1ea, 0xe0d8c6, 0xece6da];
+    const ROOF = [0xb65a3a, 0xa84e32, 0xc26a45, 0x9c4a30, 0xb86448];
+    const MAX = 6000;
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     geometry.translate(0, 0.5, 0);
-    const material = cityMat(0xffffff, { win: 1, roughness: 0.85 });
-    const mesh = new THREE.InstancedMesh(geometry, material, 300);
+    const mesh = new THREE.InstancedMesh(geometry, cityMat(0xffffff, { win: 1, roughness: 0.85 }), MAX);
+    // Pitched terracotta roofs (a 3-sided prism along the terrace row).
+    const roofGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 3, 1);
+    roofGeo.rotateZ(Math.PI / 2);
+    roofGeo.translate(0, 0.25, 0);
+    roofGeo.scale(1, 1.2, 1);
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+    const roofs = new THREE.InstancedMesh(roofGeo, roofMat, MAX);
     const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), COAST_YAW);
     const pos = new THREE.Vector3();
     const scale = new THREE.Vector3();
     const color = new THREE.Color();
-
     let placed = 0;
-    let attempts = 0;
-    let skippedSea = 0;
-    while (placed < 300 && attempts < 8000) {
-      attempts++;
-      const x = (Math.random() - 0.5) * 3000;
-      const z = (Math.random() - 0.5) * 3000;
-      const w = 20 + Math.random() * 26;
-      const d = 20 + Math.random() * 26;
-
-      // LAND only (isLand); log how many candidates fell in the water.
-      if (!isLand(x, z)) {
-        skippedSea++;
-        continue;
-      }
-      // Off the road/sand strip.
-      const roadBand = coastZ(x) + GURNEY_DRIVE_OFFSET;
-      const onRoad = Math.abs(z - roadBand) < 22 + Math.max(w, d) / 2;
-      // Off reserved plots.
-      const nearHotel = Math.hypot(x - GHOTEL.x, z - GHOTEL.z) < 110;
-      const nearPlaza = Math.hypot(x - 300, z - (coastZ(300) + 100)) < 120;
-      const nearParagon = Math.hypot(x + 330, z - (coastZ(-330) + 100)) < 150;
-      // Hills far to the south stay clear.
-      const inHillZone = z > 1100 && Math.abs(x) < 900;
-      if (onRoad || nearHotel || nearPlaza || nearParagon || inHillZone) {
-        continue;
-      }
-
-      // Tallest near the coast (small distance south of the road).
-      const distToCoast = z - coastZ(x);
-      const closeness = Math.max(0, 1 - distToCoast / 900);
-      const base = 22 + Math.random() * 45;
-      const h = base + closeness * closeness * 170 * Math.random();
-
+    let nRoofs = 0;
+    const put = (sv, nv, w, d, h, hex, roofHex) => {
+      const { x, z } = sn(sv, nv);
+      const r = Math.max(w, d) / 2;
+      if (placed >= MAX || !isLand(x, z) || reserved(x, z, r)) return false;
       pos.set(x, 0, z);
       scale.set(w, h, d);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() < 0.7 ? 0 : Math.PI / 2);
       m.compose(pos, q, scale);
       mesh.setMatrixAt(placed, m);
-      color.setHex(COLORS[Math.floor(Math.random() * COLORS.length)]);
+      color.setHex(hex);
       mesh.setColorAt(placed, color);
       placed++;
+      if (roofHex) {
+        pos.set(x, h, z);
+        scale.set(w, 4, d);
+        m.compose(pos, q, scale);
+        roofs.setMatrixAt(nRoofs, m);
+        color.setHex(roofHex);
+        roofs.setColorAt(nRoofs, color);
+        nRoofs++;
+      }
+      return true;
+    };
+    // 1) The seafront wall of condo towers behind Gurney Drive.
+    for (let sv = -S_REACH; sv <= S_REACH; sv += 50 + rand() * 25) {
+      if (Math.abs(sv - GHOTEL.x) < 120) continue; // G Hotel keeps its open sea frontage
+      const w = 26 + rand() * 16;
+      const d = 22 + rand() * 12;
+      put(sv, 85 + rand() * 40, w, d, 75 + rand() * 110, COLORS[Math.floor(rand() * COLORS.length)]);
+    }
+    // 2) Inland grid: terrace rows (two back-to-back rows per block, split
+    //    into 2–4 runs), ~12% mid/high-rise condos, more of them nearer the sea.
+    for (let i = -Math.ceil(S_REACH / PS); i < Math.ceil(S_REACH / PS); i++) {
+      for (let j = 0; N_FROM + j * PN < N_TO; j++) {
+        const s0 = i * PS + 6;
+        const n0 = N_FROM + j * PN + 6;
+        const BS = PS - 12;
+        const BN = PN - 12;
+        const condoOdds = 0.06 + 0.14 * Math.max(0, 1 - (n0 - N_FROM) / 700);
+        if (rand() < condoOdds) {
+          put(s0 + BS / 2, n0 + BN / 2, 28 + rand() * 14, 26 + rand() * 10, 35 + rand() * 85, COLORS[Math.floor(rand() * COLORS.length)]);
+          continue;
+        }
+        for (const row of [0, 1]) {
+          const runs = 2 + Math.floor(rand() * 3);
+          let sv = s0;
+          for (let k = 0; k < runs; k++) {
+            const w = k === runs - 1 ? s0 + BS - sv : (BS / runs) * (0.8 + rand() * 0.4);
+            const dd = 13 + rand() * 3;
+            const nv = row ? n0 + BN - dd / 2 - 4 : n0 + dd / 2 + 4; // front gardens on the street side
+            put(sv + w / 2, nv, w - 1.5, dd, 8 + rand() * 4, HOUSE[Math.floor(rand() * HOUSE.length)], ROOF[Math.floor(rand() * ROOF.length)]);
+            sv += w;
+          }
+        }
+      }
     }
     mesh.count = placed;
+    roofs.count = nRoofs;
     mesh.instanceMatrix.needsUpdate = true;
+    roofs.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    scene.add(mesh);
-    console.log(`[Penang] condos placed: ${placed}, skipped (in sea): ${skippedSea}`);
+    if (roofs.instanceColor) roofs.instanceColor.needsUpdate = true;
+    nightMats.push({ mat: roofMat, day: 0xffffff, night: 0x4a4f5a });
+    scene.add(mesh, roofs);
+
+    // Streets of the inland grid (under the sea / malls, which sit higher).
+    for (let j = 0; N_FROM + j * PN <= N_TO; j++) {
+      const c = sn(0, N_FROM + j * PN);
+      const st = new THREE.Mesh(new THREE.PlaneGeometry(S_REACH * 2.2, 10), roadMat);
+      st.rotation.x = -Math.PI / 2;
+      st.rotation.z = -Math.atan(0.28);
+      st.position.set(c.x, 0.05, c.z);
+      scene.add(st);
+    }
+    for (let i = -Math.ceil(S_REACH / PS); i <= Math.ceil(S_REACH / PS); i++) {
+      const c = sn(i * PS, (N_FROM + N_TO) / 2 - 30);
+      const st = new THREE.Mesh(new THREE.PlaneGeometry(10, N_TO - N_FROM + 140), roadMat);
+      st.rotation.x = -Math.PI / 2;
+      st.rotation.z = -Math.atan(0.28);
+      st.position.set(c.x, 0.05, c.z);
+      scene.add(st);
+    }
+
+    // Garden and street trees (Penang's leafy residential streets).
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x4f8a45, roughness: 1 });
+    nightMats.push({ mat: leafMat, day: 0x4f8a45, night: 0x15281a });
+    const treeGeo = new THREE.SphereGeometry(4, 7, 5);
+    treeGeo.translate(0, 6, 0);
+    const pts = [];
+    for (let j = 0; N_FROM + j * PN <= N_TO; j++) {
+      for (let sv = -S_REACH; sv <= S_REACH; sv += 14 + rand() * 18) {
+        const p = sn(sv, N_FROM + j * PN + (rand() < 0.5 ? -7.5 : 7.5));
+        if (isLand(p.x, p.z) && !reserved(p.x, p.z, 4)) pts.push(p.x, p.z);
+      }
+    }
+    const trees = new THREE.InstancedMesh(treeGeo, leafMat, pts.length / 2);
+    const tm = new THREE.Matrix4();
+    for (let k = 0; k < pts.length / 2; k++) {
+      const sc = 0.8 + rand() * 0.5;
+      tm.makeScale(sc, sc, sc).setPosition(pts[2 * k], 0, pts[2 * k + 1]);
+      trees.setMatrixAt(k, tm);
+    }
+    scene.add(trees);
   }
 
   /* ------------------------------------------------------------ malls */
@@ -413,7 +499,17 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
     boats.push({ o: at(-360), dir: along, len: 1800, speed: 7, size: 1.4, back: true });
     boats.push({ o: at(-620), dir: along, len: 2200, speed: 7, size: 2.6 }); // ships further out
     boats.push({ o: at(-860), dir: along, len: 2200, speed: 6, size: 3, back: true });
-    return createTraffic(scene, { routes, cars: 120, boats, seed: 520 });
+    // Inland streets (one lane each way), lighter traffic than Gurney Drive.
+    for (let j = 1; N_FROM + j * PN <= N_TO; j += 2) {
+      const n0 = N_FROM + j * PN;
+      routes.push({ o: sn(0, n0 - 2.5), dir: A, len: S_REACH, w: 0.4 }, { o: sn(0, n0 + 2.5), dir: A, len: S_REACH, w: 0.4, back: true });
+    }
+    for (let i = -Math.ceil(S_REACH / PS); i <= Math.ceil(S_REACH / PS); i += 3) {
+      const c = sn(i * PS, (N_FROM + N_TO) / 2);
+      routes.push({ o: { x: c.x - N.z * 2.5, z: c.z + N.x * 2.5 }, dir: N, len: (N_TO - N_FROM) / 2, w: 0.4 }, { o: { x: c.x + N.z * 2.5, z: c.z - N.x * 2.5 }, dir: N, len: (N_TO - N_FROM) / 2, w: 0.4, back: true });
+    }
+    const hide = (x, z) => z < coastZ(x) + 20 || reserved(x, z, 0);
+    return createTraffic(scene, { routes, cars: 260, boats, hide, seed: 520 });
   })();
 
   /* ------------------------------------------------------- day/night */

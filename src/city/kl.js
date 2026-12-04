@@ -164,16 +164,25 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
 
   /* --------------------------------------------------------- buildings */
 
+  // Dense city: every 120 m block between the grid roads is split into 4–9
+  // plots, each with a tower or mid-rise (taller toward KLCC), low shophouse
+  // rows near Bukit Bintang and the odd open car park. Seeded, so the city
+  // (and the KL room window views) look the same every visit.
+  let seedK = 3149101;
+  const rand = () => ((seedK = (seedK * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const CITY_REACH = 1650;
   const buildingsMesh = (() => {
     // Cool blue-greys, off-whites, a few pale sage greens.
     const COLORS = [
       0xd8dde2, 0xc3cbd4, 0xb4bfca, 0xcdd5da, 0xa9b4c0,
       0xe6e9ea, 0xbfc7c2, 0xc2cfc4, 0xa8b6a9, 0xd1d8d3,
     ];
+    const SHOP = [0xe9dcc4, 0xf0e2c8, 0xe3cfa8, 0xd9c7b0, 0xeeeae0];
+    const MAX = 5200;
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     geometry.translate(0, 0.5, 0); // grow from the ground up
     const material = cityMat(0xffffff, { win: 1, roughness: 0.85 });
-    const mesh = new THREE.InstancedMesh(geometry, material, 800);
+    const mesh = new THREE.InstancedMesh(geometry, material, MAX);
     mesh.castShadow = false;
     mesh.receiveShadow = false;
 
@@ -183,35 +192,51 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     const scale = new THREE.Vector3();
     const color = new THREE.Color();
     const towersXZ = landmarksPos.towers;
-
     let placed = 0;
-    let attempts = 0;
-    while (placed < 800 && attempts < 12000) {
-      attempts++;
-      const x = (Math.random() - 0.5) * 3200;
-      const z = (Math.random() - 0.5) * 3200;
-      const w = 18 + Math.random() * 38;
-      const d = 18 + Math.random() * 38;
-
-      if (inClearZone(x, z, Math.max(w, d) / 2) || onRoad(x, z, Math.max(w, d) / 2)) {
-        continue;
-      }
-
-      // Taller towards the Twin Towers.
-      const distToTowers = Math.hypot(x - towersXZ.x, z - towersXZ.z);
-      const closeness = Math.max(0, 1 - distToTowers / 1400);
-      const base = 18 + Math.random() * 60;
-      const h = base + closeness * closeness * 260 * Math.random();
-
+    const put = (x, z, w, d, h, hex) => {
+      if (placed >= MAX) return;
+      const r = Math.max(w, d) / 2;
+      if (inClearZone(x, z, r) || onRoad(x, z, r)) return;
       pos.set(x, 0, z);
       scale.set(w, h, d);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() < 0.8 ? 0 : Math.PI / 2);
       m.compose(pos, q, scale);
       mesh.setMatrixAt(placed, m);
-
-      color.setHex(COLORS[Math.floor(Math.random() * COLORS.length)]);
+      color.setHex(hex);
       mesh.setColorAt(placed, color);
       placed++;
+    };
+    const BLOCK = ROAD_GRID - ROAD_WIDTH; // 120 m between road edges
+    const nB = Math.ceil(CITY_REACH / ROAD_GRID);
+    for (let i = -nB; i < nB; i++) {
+      for (let j = -nB; j < nB; j++) {
+        const x0 = i * ROAD_GRID + ROAD_WIDTH / 2;
+        const z0 = j * ROAD_GRID + ROAD_WIDTH / 2;
+        if (Math.hypot(x0 + BLOCK / 2, z0 + BLOCK / 2) > CITY_REACH) continue;
+        const cols = 2 + Math.floor(rand() * 2);
+        const rows = 2 + Math.floor(rand() * 2);
+        const lw = BLOCK / cols;
+        const ld = BLOCK / rows;
+        for (let a = 0; a < cols; a++) {
+          for (let b = 0; b < rows; b++) {
+            if (rand() < 0.06) continue; // open car park / plaza
+            const cx = x0 + (a + 0.5) * lw;
+            const cz = z0 + (b + 0.5) * ld;
+            // Low shophouse rows along Jalan Bukit Bintang.
+            if (distToBBRoad(cx, cz) < 170 && rand() < 0.35) {
+              put(cx, cz, lw - 4, ld - 4, 9 + rand() * 6, SHOP[Math.floor(rand() * SHOP.length)]);
+              continue;
+            }
+            const w = lw * (0.55 + rand() * 0.3);
+            const d = ld * (0.55 + rand() * 0.3);
+            const ox = (rand() - 0.5) * (lw - w);
+            const oz = (rand() - 0.5) * (ld - d);
+            const distToTowers = Math.hypot(cx - towersXZ.x, cz - towersXZ.z);
+            const closeness = Math.max(0, 1 - distToTowers / 1400);
+            const h = 16 + rand() * 50 + (rand() < 0.25 ? 40 + rand() * 60 : 0) + closeness * closeness * 230 * rand();
+            put(cx + ox, cz + oz, w, d, h, COLORS[Math.floor(rand() * COLORS.length)]);
+          }
+        }
+      }
     }
     mesh.count = placed;
     mesh.instanceMatrix.needsUpdate = true;
@@ -219,6 +244,37 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     return mesh;
   })();
   scene.add(buildingsMesh);
+
+  // Roadside trees along every third road (KL's tree-lined jalans).
+  {
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x5f9a52, roughness: 1 });
+    nightMats.push({ mat: leafMat, day: 0x5f9a52, night: 0x18301c });
+    const treeGeo = new THREE.SphereGeometry(4.5, 7, 5);
+    treeGeo.scale(1, 1.1, 1);
+    treeGeo.translate(0, 7, 0);
+    const pts = [];
+    const nR = Math.floor(CITY_REACH / ROAD_GRID);
+    for (let i = -nR; i <= nR; i += 3) {
+      const c = i * ROAD_GRID;
+      for (let t = -CITY_REACH; t <= CITY_REACH; t += 16) {
+        for (const side of [-1, 1]) {
+          const off = c + side * (ROAD_WIDTH / 2 + 2);
+          for (const [x, z] of [[off, t], [t, off]]) {
+            if (Math.hypot(x, z) > CITY_REACH || inClearZone(x, z, 3)) continue;
+            pts.push(x, z);
+          }
+        }
+      }
+    }
+    const trees = new THREE.InstancedMesh(treeGeo, leafMat, pts.length / 2);
+    const tm = new THREE.Matrix4();
+    for (let k = 0; k < pts.length / 2; k++) {
+      const sc = 0.8 + rand() * 0.4;
+      tm.makeScale(sc, sc, sc).setPosition(pts[2 * k], 0, pts[2 * k + 1]);
+      trees.setMatrixAt(k, tm);
+    }
+    scene.add(trees);
+  }
 
   /* ------------------------------------------------------ KLCC Park */
 
