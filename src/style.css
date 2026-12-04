@@ -467,12 +467,25 @@ body {
   padding: 5px 10px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.95);
-  color: var(--text);
+  /* Fixed dark text: the label is always white in Day mode, so it must not
+     follow --text (which turns white at night). */
+  color: #1f2630;
   font-family: inherit;
   text-align: left;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
+
+/* Night: dark glass labels with light text, matching the night panels. */
+body:not(.day) .city-label,
+body:not(.day) .city-hotel-pin {
+  background: rgba(18, 22, 30, 0.9);
+  color: #eef1f5;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+body:not(.day) .city-hotel-pin:hover { background: rgba(30, 36, 48, 0.96); }
+body:not(.day) .city-label-sub,
+body:not(.day) .city-hotel-pin .city-label-sub { color: #aab4c0; }
 
 .city-label {
   font-size: 11px;
