@@ -13,6 +13,7 @@ import { flyToObject, flyCamera } from './flyTo.js';
 import { cityMat } from './cityMaterial.js';
 import { hotels } from '../data/hotels.js';
 import { onDayNight, isDayMode } from '../ui/dayNight.js';
+import { createTraffic } from './traffic.js';
 
 const PG_LAT0 = 5.437902;
 const PG_LON0 = 100.310710;
@@ -394,6 +395,27 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
     hotelPins.push({ pos: { x: GHOTEL.x, y: 112, z: GHOTEL.z }, el, hotel });
   }
 
+  /* ------------------------------------------------------------ traffic */
+  // Gurney Drive traffic (two lanes each way along the seafront) and boats in
+  // the Strait: fishing boats near the shore, a ferry and ships further out.
+  const traffic = (() => {
+    const k = Math.hypot(1, 0.28);
+    const along = { x: 1 / k, z: 0.28 / k }; // direction of the coast
+    const at = (off) => ({ x: 0, z: coastZ(0) + off });
+    const routes = [];
+    for (const [lane, back] of [[-7, false], [-3, false], [3, true], [7, true]]) {
+      routes.push({ o: at(GURNEY_DRIVE_OFFSET + lane), dir: along, len: 2400, back });
+    }
+    const boats = [];
+    // Fishing boats close in (several per lane so a few are always in view).
+    for (let i = 0; i < 12; i++) boats.push({ o: at(-90 - (i % 4) * 45), dir: along, len: 1600, speed: 4 + (i % 3), size: 0.7, back: i % 2 === 1 });
+    boats.push({ o: at(-330), dir: along, len: 1800, speed: 8, size: 1.4 }); // ferry
+    boats.push({ o: at(-360), dir: along, len: 1800, speed: 7, size: 1.4, back: true });
+    boats.push({ o: at(-620), dir: along, len: 2200, speed: 7, size: 2.6 }); // ships further out
+    boats.push({ o: at(-860), dir: along, len: 2200, speed: 6, size: 3, back: true });
+    return createTraffic(scene, { routes, cars: 120, boats, seed: 520 });
+  })();
+
   /* ------------------------------------------------------- day/night */
 
   function applyDayNight(day) {
@@ -405,6 +427,7 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
     for (const b of streetLights) b.material.emissiveIntensity = day ? 0 : 2.2;
     for (const entry of nightMats) entry.mat.color.set(day ? entry.day : entry.night);
     gLogoMat.color.set(day ? 0xe8722a : 0xff8c3a);
+    traffic.setDay(day);
   }
   onDayNight(applyDayNight);
 
@@ -586,6 +609,7 @@ export function createPenangStage({ renderer, toast, onSelectHotel }) {
       }
     },
     update(dt) {
+      traffic.update(Math.min(dt, 0.1));
       if (introTween) {
         // Clear finished flights so OrbitControls takes over again.
         if (introTween.update(dt)) introTween = null;

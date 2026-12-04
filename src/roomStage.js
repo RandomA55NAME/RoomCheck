@@ -32,6 +32,14 @@ const VIEW_FILES = {
   garden: { day: 'assets/view_garden_day.jpg', night: 'assets/view_garden_night.jpg' },
 };
 
+// Photo window views: an ordinary (non-360°) photo shown on a wide curved
+// screen outside the window. hfov = the photo's horizontal field of view,
+// horizon = where the horizon sits (fraction from the top of the photo), so
+// it lines up with the viewer's eye level.
+const PHOTO_VIEWS = {
+  gurneyCity: { src: 'assets/view_gurney_city.jpg', hfov: 70, horizon: 0.32, sky: [0xc9d1d9, 0x0b1220] },
+};
+
 export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHotel, getRoom, onSwitchRoom, onOpenPlans, getCityView }) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fd4ff); // until the view photo loads
@@ -70,8 +78,121 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
   function applyView() {
     const v = views[currentView];
     if (!v || !v.tex) return;
-    if (!liveCity) scene.background = v.tex;
+    if (!liveCity && !photoView) scene.background = v.tex;
     scene.environment = v.env;
+  }
+
+  // Photo window view (see PHOTO_VIEWS): a cylinder strip around the window
+  // centre, radius R, with the photo in the middle and mirrored copies either
+  // side so glancing sideways never shows an edge.
+  let photoView = null; // { mesh, cfg }
+  const photoLoader = new THREE.TextureLoader();
+  function setPhotoView(kind) {
+    if (photoView) {
+      scene.remove(photoView.mesh);
+      photoView.mesh.geometry.dispose();
+      photoView.mesh.material.dispose();
+      photoView = null;
+    }
+    const cfg = PHOTO_VIEWS[kind];
+    if (!cfg || !ctx) return;
+    const w = ctx.winLines[0];
+    const cx = w ? (w[0] + w[2]) / 2 : ctx.W / 2;
+    const cz = w ? (w[1] + w[3]) / 2 : ctx.L;
+    const out = windowOut;
+    const right = { x: -out.z, z: out.x }; // screen-right when looking out
+    const R = 80;
+    const eye = 1.5;
+    const ar = 1.5; // the photo's width / height
+    const hf = (cfg.hfov * Math.PI) / 180;
+    const span = hf * 3; // photo in the middle third, mirrored copies at the sides
+    const N = 96;
+    const tanV = Math.tan(hf / 2) / ar; // half-height tan of the photo
+    const EXT = 0.7; // extra canvas above and below the photo (× photo height), filled from its edges
+    const topT = 2 * tanV * (cfg.horizon + EXT); // horizon → top edge (as a tan)
+    const botT = 2 * tanV * (1 - cfg.horizon + EXT); // horizon → bottom edge
+    const pos = [];
+    const uv = [];
+    const idx = [];
+    for (let i = 0; i <= N; i++) {
+      const a = -span / 2 + (span * i) / N;
+      const dx = Math.cos(a) * out.x + Math.sin(a) * right.x;
+      const dz = Math.cos(a) * out.z + Math.sin(a) * right.z;
+      const x = cx + dx * R;
+      const z = cz + dz * R;
+      pos.push(x, eye - botT * R, z, x, eye + topT * R, z);
+      const u = i / N;
+      uv.push(u, 0, u, 1);
+      if (i < N) {
+        const k = i * 2;
+        idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, fog: false, toneMapped: false });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = -1;
+    photoView = { mesh, cfg };
+    scene.add(mesh);
+    photoLoader.load(cfg.src, (t) => {
+      if (!photoView || photoView.mesh !== mesh) return;
+      // [mirrored | photo | mirrored] on one canvas, with the top row of sky
+      // stretched up and the bottom row stretched down so no edge shows.
+      const img = t.image;
+      const c = document.createElement('canvas');
+      const ext = Math.round(img.height * EXT);
+      c.width = img.width * 3;
+      c.height = img.height + ext * 2;
+      const g = c.getContext('2d');
+      g.drawImage(img, img.width, ext);
+      g.save();
+      g.scale(-1, 1);
+      g.drawImage(img, -img.width, ext);
+      g.drawImage(img, -img.width * 3, ext);
+      g.restore();
+      // Average colour of a band of rows (the photo's sky / ground).
+      const avg = (y0, rows) => {
+        const d = g.getImageData(0, y0, c.width, rows).data;
+        let r = 0, gr = 0, b = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; }
+        const k = d.length / 4;
+        return `rgb(${Math.round(r / k)}, ${Math.round(gr / k)}, ${Math.round(b / k)})`;
+      };
+      const skyCss = avg(ext, 12);
+      const groundCss = avg(ext + img.height - 12, 12);
+      const fade = (y0, y1, css) => {
+        const grd = g.createLinearGradient(0, y0, 0, y1);
+        grd.addColorStop(0, css);
+        grd.addColorStop(1, css.replace('rgb', 'rgba').replace(')', ', 0)'));
+        g.fillStyle = grd;
+        g.fillRect(0, Math.min(y0, y1), c.width, Math.abs(y1 - y0));
+      };
+      g.fillStyle = skyCss;
+      g.fillRect(0, 0, c.width, ext);
+      fade(ext, ext + img.height * 0.22, skyCss); // clouds melt into plain sky
+      g.fillStyle = groundCss;
+      g.fillRect(0, ext + img.height, c.width, ext);
+      fade(ext + img.height, ext + img.height * 0.9, groundCss);
+      // The background sky takes the photo's own sky colour.
+      photoView.skyDay = new THREE.Color(skyCss);
+      applyPhotoDayNight(isDayMode());
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      mat.map = tex;
+      mat.needsUpdate = true;
+      t.dispose();
+    });
+    applyPhotoDayNight(isDayMode());
+  }
+  function applyPhotoDayNight(day) {
+    if (!photoView) return;
+    photoView.mesh.material.color.set(day ? 0xffffff : 0x3a4252); // dimmed at night (the photo is a daytime shot)
+    scene.background = day && photoView.skyDay ? photoView.skyDay.clone() : new THREE.Color(photoView.cfg.sky[day ? 0 : 1]);
+    if (!day) scene.background.lerp(new THREE.Color(0x3a4252).multiply(photoView.skyDay || new THREE.Color(0xc9d1d9)), 1);
   }
   function showLiveCity() {
     const hotel = getHotel && getHotel();
@@ -117,6 +238,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
     getView(viewKind, day ? 'day' : 'night');
     if (liveCity) showLiveCity();
     applyView();
+    applyPhotoDayNight(day);
     sun.intensity = day ? 2.6 : 0;
     hemi.intensity = day ? 0.7 : 0.18;
     hemi.color.set(day ? 0xeaf4ff : 0x2a3448); // cool moonlight tint at night
@@ -353,6 +475,7 @@ export function createRoomStage({ renderer, toast = () => {}, getRoomKey, getHot
       else if (w[1] === w[3]) windowOut = { x: 0, z: w[1] > ctx.L / 2 ? 1 : -1 };
       else windowOut = { x: w[0] > ctx.W / 2 ? 1 : -1, z: 0 };
     }
+    setPhotoView(PHOTO_VIEWS[room?.windowView] ? room.windowView : null);
 
     // Aim the sun through the window side.
     const sideWindow = ctx.winLines.length && ctx.winLines[0][1] !== ctx.winLines[0][3];

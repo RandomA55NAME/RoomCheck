@@ -96,9 +96,11 @@ export const rooms = [
       'Shower only (no bathtub), bidet, hairdryer',
       'Desk, seating area, minibar, kettle, safe',
     ],
-    warnings: [],
+    warnings: [
+      'The window shows a real photo of the Gurney Drive skyline as an illustration of the city side. Which way your room faces and how high it is are not in the listing, so the actual view may differ.',
+    ],
     photos: ['g_deluxe_twin2.jpg', 'g_deluxe_bath.jpg', 'g_deluxe_twin.jpg'], // mirror-image room: show flipped
-    windowView: 'city',
+    windowView: 'gurneyCity',
   },
   {
     key: 'ghExec',
@@ -136,9 +138,11 @@ export const rooms = [
       'Bathtub by the window + separate shower',
       'Executive Lounge access',
     ],
-    warnings: [],
+    warnings: [
+      'The window shows a real photo of the Gurney Drive skyline as an illustration of the city side. Which way your room faces and how high it is are not in the listing, so the actual view may differ.',
+    ],
     photos: ['g_suite1_bed.jpg', 'g_suite1_living.jpg', 'g_suite1_bathview.jpg', 'g_suite1_bath.jpg'],
-    windowView: 'city',
+    windowView: 'gurneyCity',
   },
   {
     key: 'ghExecSuite',
@@ -190,7 +194,6 @@ export const rooms = [
     photos: [
       'pullman_sup_twin_bed.jpg',
       'pullman_sup_twin_view.jpg',
-      'pullman_sup_twin_desk.jpg',
       'pullman_sup_twin_desk2.jpg',
       'pullman_sup_twin_bath.jpg',
       'pullman_view_eiffel.jpg',
@@ -222,7 +225,6 @@ export const rooms = [
     photos: [
       'pullman_sup_twin_bed.jpg',
       'pullman_sup_twin_desk.jpg',
-      'pullman_sup_twin_desk2.jpg',
       'pullman_sup_twin_bath.jpg',
     ],
     windowView: 'garden',

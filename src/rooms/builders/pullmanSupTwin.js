@@ -140,8 +140,12 @@ export function buildPullmanTwin({ key, name, spotLabel = 'Bedroom', eiffelPhoto
   // Listing photos (940 × 705); camera spots estimated from the photos.
   ctx.spots = [
     { photo: 'pullman_sup_twin_bed.jpg', label: spotLabel, pos: [2.75, 1.45, 3.0], at: [0.3, 0.95, 6.2], hfov: 80, aspect: 940 / 705 },
-    { photo: 'pullman_sup_twin_desk.jpg', label: 'Desk & TV', pos: [1.15, 1.35, 3.0], at: [W, 1.15, 5.6], hfov: 74, aspect: 940 / 705 },
-    { photo: 'pullman_sup_twin_desk2.jpg', label: 'Desk & window', pos: [1.0, 1.4, 2.8], at: [W, 1.2, 4.8], hfov: 82, aspect: 940 / 705 },
+    // The two desk photos show different views: desk2 has the Eiffel Tower in
+    // the window (Eiffel-view room only), desk shows the garden-side buildings
+    // (garden-view room only).
+    eiffelPhotos
+      ? { photo: 'pullman_sup_twin_desk2.jpg', label: 'Desk & Eiffel window', pos: [1.0, 1.4, 2.8], at: [W, 1.2, 4.8], hfov: 82, aspect: 940 / 705 }
+      : { photo: 'pullman_sup_twin_desk.jpg', label: 'Desk & TV', pos: [1.15, 1.35, 3.0], at: [W, 1.15, 5.6], hfov: 74, aspect: 940 / 705 },
     { photo: 'pullman_sup_twin_bath.jpg', label: 'Bathroom', pos: [1.82, 1.5, 1.3], at: [0.0, 0.95, 1.95], hfov: 88, aspect: 940 / 705 },
   ];
   if (eiffelPhotos) {

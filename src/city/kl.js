@@ -11,6 +11,7 @@ import { cityMat } from './cityMaterial.js';
 import { flyToObject, flyCamera } from './flyTo.js';
 import { hotels } from '../data/hotels.js';
 import { onDayNight, isDayMode } from '../ui/dayNight.js';
+import { createTraffic } from './traffic.js';
 
 const KL_LAT0 = 3.1491;
 const KL_LON0 = 101.7142;
@@ -542,6 +543,38 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     for (const b of streetLights) b.material = bulbMat;
   }
 
+  /* ------------------------------------------------------------ traffic */
+  // Cars on every grid road (two lanes, both directions) and busy Jalan
+  // Bukit Bintang; they dip out of sight under KLCC Park and the landmarks.
+  const traffic = (() => {
+    const REACH = 1750;
+    const routes = [];
+    const n = Math.floor(REACH / ROAD_GRID);
+    for (let i = -n; i <= n; i++) {
+      const c = i * ROAD_GRID;
+      for (const [lane, back] of [[-4, false], [4, true]]) {
+        routes.push({ o: { x: c + lane, z: 0 }, dir: { x: 0, z: 1 }, len: REACH, back });
+        routes.push({ o: { x: 0, z: c + lane }, dir: { x: 1, z: 0 }, len: REACH, back });
+      }
+    }
+    const bbDir = { x: Math.cos(bbAngle), z: Math.sin(bbAngle) };
+    for (const [lane, back] of [[-5, false], [5, true]]) {
+      routes.push({ o: { x: JW.x - Math.sin(bbAngle) * lane, z: JW.z + 60 + Math.cos(bbAngle) * lane }, dir: bbDir, len: 950, back, w: 7 });
+    }
+    const spots = [
+      { x: landmarksPos.towers.x, z: landmarksPos.towers.z, r: 110 },
+      { x: landmarksPos.klTower.x, z: landmarksPos.klTower.z, r: 80 },
+      { x: landmarksPos.conv.x, z: landmarksPos.conv.z, r: 100 },
+      { x: JW.x, z: JW.z, r: 40 },
+      { x: MEA.x, z: MEA.z, r: 30 },
+    ];
+    const hide = (x, z) =>
+      Math.abs(x) > REACH || Math.abs(z) > REACH ||
+      (Math.abs(x - PARK.x) < PARK.w / 2 && Math.abs(z - PARK.z) < PARK.d / 2) ||
+      spots.some((c) => Math.hypot(x - c.x, z - c.z) < c.r);
+    return createTraffic(scene, { routes, cars: 300, hide, seed: 314 });
+  })();
+
   /* --------------------------------------------------------- day/night */
 
   function applyDayNight(day) {
@@ -555,6 +588,7 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
     // Twin Towers: soft silver-white body glow + brighter spires at night.
     for (const g of towerGlows) g.emissiveIntensity = day ? 0 : (g === towerGlows[0] ? 0.55 : 1.2);
     for (const entry of nightMats) entry.mat.color.set(day ? entry.day : entry.night);
+    traffic.setDay(day);
   }
   onDayNight(applyDayNight);
 
@@ -840,6 +874,7 @@ export function createKLStage({ renderer, toast, onSelectHotel }) {
       }
     },
     update(dt) {
+      traffic.update(Math.min(dt, 0.1));
       if (introTween) {
         // Clear finished flights so OrbitControls takes over again.
         if (introTween.update(dt)) introTween = null;
