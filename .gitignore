@@ -4,3 +4,8 @@ extras
 
 # Local Netlify folder
 .netlify
+
+# Local secrets (Google Maps key etc.) — never commit
+.env
+.env.*
+!.env.example

@@ -1,0 +1,29 @@
+/* Guest reviews on the hotel card (Google Maps). */
+.hc-reviews { margin: 12px 0 4px; }
+.hc-reviews h3 { margin: 0 0 6px; }
+.hc-rev-btn {
+  width: 100%; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid var(--panel-border); background: var(--input-bg, rgba(255,255,255,.06));
+  color: var(--text); font: inherit; font-size: 12px; cursor: pointer; text-align: left;
+}
+.hc-rev-btn:hover { border-color: var(--accent); }
+.hc-rev-summary { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+.hc-rev-score { font-size: 22px; font-weight: 700; color: var(--text); }
+.hc-rev-stars { color: #f5b301; letter-spacing: 1px; font-size: 13px; }
+.hc-rev-count { font-size: 11px; color: var(--text-dim); }
+.hc-rev-list { display: flex; flex-direction: column; gap: 8px; }
+.hc-rev {
+  padding: 8px 10px; border-radius: 8px;
+  background: var(--input-bg, rgba(255,255,255,.05)); border: 1px solid var(--panel-border);
+  font-size: 12px; line-height: 1.45;
+}
+.hc-rev-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 3px; font-size: 11px; color: var(--text-dim); }
+.hc-rev-head a, .hc-rev-head b { color: var(--text); font-weight: 600; text-decoration: none; }
+.hc-rev-text { color: var(--text); overflow-wrap: anywhere; }
+.hc-rev-text.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.hc-rev-more { border: none; background: none; padding: 0; margin-top: 2px; color: var(--accent); font: inherit; font-size: 11px; cursor: pointer; }
+.hc-rev-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 11px; color: var(--text-dim); }
+.hc-rev-foot a { color: var(--accent); text-decoration: none; }
+.hc-rev-note { font-size: 11px; color: var(--text-dim); margin: 6px 0 0; }
+
+a.hc-rev-btn { display: block; text-decoration: none; box-sizing: border-box; }

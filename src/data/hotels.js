@@ -5,6 +5,7 @@ export const hotels = [
     key: 'jw',
     name: 'JW Marriott Hotel Kuala Lumpur',
     shortName: 'JW Marriott KL',
+    googleQuery: 'JW Marriott Hotel Kuala Lumpur', // Google reviews lookup
     address: '183 Jalan Bukit Bintang · next to The Starhill',
     lat: 3.14795,
     lon: 101.71382,
@@ -18,6 +19,7 @@ export const hotels = [
     key: 'mea',
     name: 'Marriott Executive Apartments Kuala Lumpur',
     shortName: 'Marriott Exec. Apartments',
+    googleQuery: 'Marriott Executive Apartments Kuala Lumpur',
     address: '17 Jalan Kia Peng · near KLCC Park',
     lat: 3.1503,
     lon: 101.7145,
@@ -29,6 +31,7 @@ export const hotels = [
     key: 'ghotel',
     name: 'G Hotel Gurney',
     shortName: 'G Hotel Gurney',
+    googleQuery: 'G Hotel Gurney Penang',
     address: '168A Persiaran Gurney · between Gurney Plaza & Gurney Paragon',
     lat: 5.437902,
     lon: 100.310710,

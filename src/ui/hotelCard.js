@@ -8,6 +8,8 @@ import { rooms } from '../data/rooms.js';
 import { createBookingWidget, roomBadge, onStayChange } from './booking.js';
 import { createSaveButton } from './savedStays.js';
 import { wheelchairSummary } from './wheelchairSummary.js';
+import { fetchHotelReviews, mapsSearchUrl, reviewsConfigured } from './googleReviews.js';
+import './reviews.css';
 
 // Wheelchair check on/off, remembered while the app is open.
 let a11yOn = false;
@@ -68,6 +70,118 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
       });
     };
     return row;
+  }
+
+  // "Guest reviews": live Google reviews on request, or a Google Maps link.
+  function reviewsSection(hotel) {
+    const box = document.createElement('section');
+    box.className = 'hc-reviews';
+    const h = document.createElement('h3');
+    h.textContent = 'Guest reviews';
+    box.appendChild(h);
+
+    const link = (href, text) => {
+      const a = document.createElement('a');
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = text;
+      return a;
+    };
+    const fallback = (why) => {
+      box.querySelector('.hc-rev-btn')?.remove();
+      const a = link(mapsSearchUrl(hotel), '★ Read reviews on Google Maps ↗');
+      a.className = 'hc-rev-btn';
+      box.appendChild(a);
+      if (why) {
+        const p = document.createElement('p');
+        p.className = 'hc-rev-note';
+        p.textContent = why;
+        box.appendChild(p);
+      }
+    };
+
+    if (!reviewsConfigured) {
+      fallback('');
+      return box;
+    }
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'hc-rev-btn';
+    btn.textContent = '★ Show Google reviews';
+    box.appendChild(btn);
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      btn.textContent = 'Loading reviews from Google…';
+      fetchHotelReviews(hotel)
+        .then((r) => {
+          btn.remove();
+          renderReviews(box, r, link);
+        })
+        .catch(() => fallback("Couldn't load Google reviews here right now."));
+    });
+    return box;
+  }
+
+  function renderReviews(box, r, link) {
+    const stars = (n) => '★★★★★'.slice(0, Math.round(n || 0)) + '☆☆☆☆☆'.slice(0, 5 - Math.round(n || 0));
+    const sum = document.createElement('div');
+    sum.className = 'hc-rev-summary';
+    const score = document.createElement('span');
+    score.className = 'hc-rev-score';
+    score.textContent = r.rating != null ? r.rating.toFixed(1) : '–';
+    const st = document.createElement('span');
+    st.className = 'hc-rev-stars';
+    st.textContent = stars(r.rating);
+    const cnt = document.createElement('span');
+    cnt.className = 'hc-rev-count';
+    cnt.textContent = r.count != null ? `${r.count.toLocaleString()} Google reviews` : 'Google reviews';
+    sum.append(score, st, cnt);
+    box.appendChild(sum);
+
+    const list = document.createElement('div');
+    list.className = 'hc-rev-list';
+    for (const rv of r.reviews) {
+      const item = document.createElement('article');
+      item.className = 'hc-rev';
+      const head = document.createElement('div');
+      head.className = 'hc-rev-head';
+      const who = rv.authorUri ? link(rv.authorUri, rv.author) : Object.assign(document.createElement('b'), { textContent: rv.author });
+      const meta = document.createElement('span');
+      meta.textContent = `${stars(rv.rating)} · ${rv.when}`;
+      head.append(who, meta);
+      const text = document.createElement('div');
+      text.className = 'hc-rev-text clamp';
+      text.textContent = rv.text || '(rating only, no text)';
+      item.append(head, text);
+      if (rv.text.length > 220) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'hc-rev-more';
+        more.textContent = 'Read more';
+        more.addEventListener('click', () => {
+          const open = text.classList.toggle('clamp');
+          more.textContent = open ? 'Read more' : 'Show less';
+        });
+        item.appendChild(more);
+      }
+      list.appendChild(item);
+    }
+    if (!r.reviews.length) {
+      const p = document.createElement('p');
+      p.className = 'hc-rev-note';
+      p.textContent = 'Google returned no written reviews for this hotel.';
+      list.appendChild(p);
+    }
+    box.appendChild(list);
+
+    const foot = document.createElement('div');
+    foot.className = 'hc-rev-foot';
+    const src = document.createElement('span');
+    src.textContent = 'Reviews from Google Maps';
+    foot.append(src, link(r.url, 'See all on Google Maps ↗'));
+    box.appendChild(foot);
   }
 
   function shortBeds(beds) {
@@ -169,6 +283,8 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
       a11y.textContent = hotel.accessibilityNote;
       cardEl.appendChild(a11y);
     }
+
+    cardEl.appendChild(reviewsSection(hotel));
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
