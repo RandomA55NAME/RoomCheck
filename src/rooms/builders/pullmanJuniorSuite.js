@@ -21,11 +21,12 @@
 //   bedroom     z 5.5–L, x 1.8–W: king bed headboard on z = L, round side tables,
 //                           TV on the z = 5.5 wall, armchair by the window; door to the lounge at x 3.0–3.9
 //   bathroom    x 0–1.8, z 5.5–L: doorway + glass blind panel in the x = 1.8 wall;
-//                           double vanity on z = 5.5, tub along x = 0, walk-in shower in the z = L corner
+//                           double vanity on x = 0 facing the doorway, walk-in shower (green glass)
+//                           from z = 7.15 to L behind the frosted panel; no tub (none in the photos)
 //   window      x = W from z = 2.65 to L (floor-to-ceiling, sheers + curtains).
 
 import { makeRoomContext } from '../context.js';
-import { bed, armchair, officeChair, consoleTable, tv, wardrobe, toilet, tubBuiltIn, sofa } from '../furniture.js';
+import { bed, armchair, officeChair, consoleTable, tv, wardrobe, toilet, sofa } from '../furniture.js';
 import { T, tex, box, cyl, std, MAT, outerWalls, partitionX, partitionZ, entryDoor, overlay, glass } from './kit.js';
 
 export function buildPullmanJuniorSuite() {
@@ -69,9 +70,9 @@ export function buildPullmanJuniorSuite() {
   ctx.skin('z', 0, 0, wcW - T / 2, 0, H, 1, bt, 1.2);
   ctx.skinRun('x', wcW - T / 2, 0, wcL - T / 2, 0, H, -1, bt, 1.2, [{ from: wcDoor[0], to: wcDoor[1] }]);
   ctx.skin('z', wcL - T / 2, 0, wcW - T / 2, 0, H, -1, bt, 1.2);
-  ctx.skin('x', 0, zp + T / 2, L, 0, H, 1, bt, 1.2); // bathroom x = 0 wall
+  const zsh = 7.15; // walk-in shower starts here (to L)
+  ctx.skin('x', 0, zp + T / 2, zsh, 0, H, 1, bt, 1.2); // bathroom x = 0 wall (vanity side)
   ctx.skin('z', zp + T / 2, 0, xT - T / 2, 0, H, 1, bt, 1.2); // bathroom z = 5.5 wall (vanity wall)
-  ctx.skin('z', L, 0, xT - T / 2, 0, H, -1, bt, 1.2); // bathroom z = L wall
   ctx.skinRun('x', xT - T / 2, zp + T / 2, L, 0, H, -1, bt, 1.2, [{ from: bathDoor[0], to: bathDoor[1] }, { from: glassGap[0], to: glassGap[1] }]);
 
   /* WC: toilet on x = 0 */
@@ -134,33 +135,34 @@ export function buildPullmanJuniorSuite() {
 
   /* bathroom (x 0–2.0, z 5.5–L), entered from the bedroom */
   const white = std(0xf1efea, { roughness: 0.35 });
-  // Double vanity on the z = 5.5 wall: white solid-surface top, two basins, two backlit mirrors.
-  add(box(1.1, 0.08, 0.45, white), 0.8, 0.85, zp + T / 2 + 0.225, { collide: { x0: 0.25, z0: zp + T / 2, x1: 1.35, z1: zp + T / 2 + 0.45 }, plan: '#f1efea' });
-  add(box(1.0, 0.5, 0.3, std(0x3a2b24, { roughness: 0.6 })), 0.8, 0.55, zp + T / 2 + 0.2); // dark base under the top
-  for (const x of [0.52, 1.02]) {
-    add(box(0.4, 0.012, 0.3, std(0xdedbd4, { roughness: 0.3 })), x, 0.894, zp + T / 2 + 0.25, { shadow: false }); // basin
-    add(cyl(0.015, 0.015, 0.2, MAT.steel), x, 1.0, zp + T / 2 + 0.1); // tap
-    add(box(0.5, 0.85, 0.02, MAT.mirror), x, 1.5, zp + T / 2 + 0.012, { shadow: false });
-    add(box(0.025, 0.7, 0.025, MAT.glow), x + 0.2, 1.5, zp + T / 2 + 0.03, { shadow: false }); // LED strip beside each mirror
+  // Double vanity on the x = 0 wall, straight ahead through the bathroom door
+  // (bedroom-to-bathroom photo): white top, two basins, two mirrors with LED strips.
+  const zv = 6.35; // vanity centre
+  add(box(0.48, 0.08, 1.2, white), 0.24, 0.85, zv, { collide: { x0: 0, z0: zv - 0.6, x1: 0.48, z1: zv + 0.6 }, plan: '#f1efea' });
+  add(box(0.32, 0.5, 1.1, std(0x3a2b24, { roughness: 0.6 })), 0.17, 0.55, zv); // dark base under the top
+  for (const z of [zv - 0.3, zv + 0.3]) {
+    add(box(0.3, 0.012, 0.4, std(0xdedbd4, { roughness: 0.3 })), 0.26, 0.894, z, { shadow: false }); // basin
+    add(cyl(0.015, 0.015, 0.2, MAT.steel), 0.08, 1.0, z); // tap
+    add(box(0.02, 0.85, 0.45, MAT.mirror), 0.012, 1.5, z, { shadow: false });
+    add(box(0.025, 0.7, 0.025, MAT.glow), 0.03, 1.5, z + 0.25, { shadow: false }); // LED strip beside each mirror
   }
-  add(box(0.02, 0.02, 0.22, MAT.steel), 0.1, 1.4, zp + T / 2 + 0.12, { shadow: false }); // magnifying mirror arm
-  add(cyl(0.08, 0.08, 0.015, MAT.mirror), 0.1, 1.4, zp + T / 2 + 0.25, { shadow: false });
-  // Tub along the x = 0 wall.
-  const tub = place(tubBuiltIn(), 0.45, 7.0, Math.PI / 2, { collide: { x0: 0.05, z0: 6.1, x1: 0.75, z1: 7.9 }, plan: '#e8e8e8' });
-  tub.scale.x = 0.94;
-  tub.scale.z = 0.85; // slimmer tub so a wheelchair can still pass beside it
-  // Walk-in shower in the z = L corner: green back-painted glass, steel grab bar, rain + hand shower.
+  add(box(0.22, 0.02, 0.02, MAT.steel), 0.12, 1.4, zv - 0.62, { shadow: false }); // magnifying mirror arm
+  add(cyl(0.08, 0.08, 0.015, MAT.mirror), 0.25, 1.4, zv - 0.62, { shadow: false });
+  // Walk-in shower (z = zsh to L): green back-painted glass walls, a green
+  // glass screen beside the vanity, grab bar, rain + hand shower. The opening
+  // faces the bathroom door side, step-free like the photos suggest.
   const greenGlass = std(0x8fb3a6, { roughness: 0.12, transparent: true, opacity: 0.55 });
-  const gg = add(box(1.05, 2.1, 0.012, greenGlass), 0.575, 1.05, 7.95, { shadow: false, collide: { x0: 0.05, z0: 7.93, x1: 1.1, z1: 7.97 }, plan: '#8fb3a6' }); // fixed panel facing the tub
+  const greenWall = std(0x9dbfb2, { roughness: 0.15, metalness: 0.05 });
+  add(box(0.02, H, L - zsh), 0.011, H / 2, (zsh + L) / 2, { shadow: false }).material = greenWall;
+  add(box(xT - T / 2, H, 0.02), (xT - T / 2) / 2, H / 2, L - 0.011, { shadow: false }).material = greenWall;
+  const gg = add(box(1.05, 2.1, 0.012, greenGlass), 0.525, 1.05, zsh, { shadow: false, collide: { x0: 0, z0: zsh - 0.02, x1: 1.05, z1: zsh + 0.02 }, plan: '#8fb3a6' });
   gg.renderOrder = 1;
-  const gg2 = add(box(0.012, 2.1, 0.5, greenGlass), 1.1, 1.05, 8.2, { shadow: false, collide: { x0: 1.09, z0: 7.95, x1: 1.11, z1: 8.45 }, plan: '#8fb3a6' }); // side panel; the walk-in opening is at z 8.45–L
-  gg2.renderOrder = 1;
-  add(cyl(0.12, 0.12, 0.012, MAT.steel), 0.45, 2.05, 8.5, { shadow: false }); // rain shower head
-  add(box(0.02, 0.02, 0.2, MAT.steel), 0.45, 2.07, 8.86, { shadow: false });
-  add(box(0.02, 0.02, 0.6, MAT.steel), 0.1, 0.9, 8.3, { shadow: false }); // grab bar
-  ctx.downlight(1.0, 6.3);
-  ctx.downlight(1.3, 7.4);
-  ctx.downlight(0.6, 8.4);
+  add(cyl(0.12, 0.12, 0.012, MAT.steel), 0.6, 2.05, 8.3, { shadow: false }); // rain shower head
+  add(box(0.02, 0.02, 0.5, MAT.steel), 0.1, 2.07, 8.3, { shadow: false });
+  add(box(0.02, 0.7, 0.02, MAT.steel), 0.03, 1.3, 7.6, { shadow: false }); // hand-shower rail
+  add(box(0.03, 0.03, 0.6, MAT.steel), 0.04, 0.9, 7.9, { shadow: false }); // grab bar
+  ctx.downlight(0.9, 6.3);
+  ctx.downlight(0.9, 8.0);
 
   // Frosted glass panel with built-in blinds between the bathroom and the bedroom (listing photo 2).
   const gz = (glassGap[0] + glassGap[1]) / 2;
@@ -179,12 +181,13 @@ export function buildPullmanJuniorSuite() {
   ctx.windowSide = 'x';
   // Listing photos (940 x 705). Camera spots are estimates: no floor plan is published.
   ctx.spots = [
-    { photo: 'pullman_junior_desk_bedroom.jpg', label: 'Lounge to bedroom', pos: [3.3, 1.3, 4.45], at: [3.3, 1.0, 8.9], hfov: 62, aspect: 940 / 705 },
+    { photo: 'pullman_junior_desk_bedroom.jpg', label: 'Lounge to bedroom', pos: [2.75, 1.35, 3.9], at: [3.45, 1.0, 8.9], hfov: 60, aspect: 940 / 705 },
     { photo: 'pullman_junior_bedroom_bath.jpg', label: 'Bedroom to bathroom', pos: [4.1, 1.4, 6.0], at: [1.8, 1.3, 7.2], hfov: 82, aspect: 940 / 705 },
     { photo: 'pullman_junior_bedroom_lounge.jpg', label: 'Bedroom to lounge', pos: [2.1, 1.4, 8.3], at: [3.35, 1.2, 5.5], hfov: 70, aspect: 940 / 705 },
     { photo: 'pullman_junior_bed_window.jpg', label: 'Bed & window', pos: [2.2, 1.3, 6.3], at: [4.1, 0.9, 8.6], hfov: 76, aspect: 940 / 705 },
-    { photo: 'pullman_junior_bath.jpg', label: 'Bathroom', pos: [1.7, 1.45, 6.95], at: [0.0, 1.2, 6.95], hfov: 72, aspect: 940 / 705 },
-    { photo: 'pullman_junior_lounge_sofa.jpg', label: 'Lounge (older decor)', pos: [2.6, 1.3, 4.6], at: [3.3, 1.0, 8.0], hfov: 80, aspect: 940 / 705, mirror: true },
+    { photo: 'pullman_junior_bath.jpg', label: 'Bathroom', pos: [1.65, 1.5, 6.3], at: [0.0, 1.05, 7.1], hfov: 80, aspect: 940 / 705 },
+    // pullman_junior_lounge_sofa.jpg (older decor, different furniture) stays in
+    // the photo list without a 3D spot: it can't line up with today's layout.
   ];
   ctx.targets = {
     Bathroom: (x, z) => x < xT - 0.05 && z > zp + 0.1,
