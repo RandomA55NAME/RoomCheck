@@ -15,7 +15,7 @@ import { addReviewInsights } from './reviewInsights.js';
 // Wheelchair check on/off, remembered while the app is open.
 let a11yOn = false;
 
-export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
+export function createHotelCard({ onSelectRoom, onComparePlans, onCompareRooms, toast }) {
   let cardEl = null;
   let currentHotel = null;
   let unsubscribe = null;
@@ -281,6 +281,17 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
       compare.textContent = '🗺 Compare all floor plans at the same scale';
       compare.addEventListener('click', () => onComparePlans && onComparePlans(hotel));
       cardEl.appendChild(compare);
+    }
+
+    // Additive RoomCheck comparison entry point. This compares room listing
+    // details across the full catalogue without changing the floor-plan tool.
+    if (hotel.roomTypes.length >= 1 && onCompareRooms) {
+      const compareRooms = document.createElement('button');
+      compareRooms.type = 'button';
+      compareRooms.className = 'hotel-card-compare rc-hotel-compare';
+      compareRooms.textContent = '⇄ Compare rooms across hotels';
+      compareRooms.addEventListener('click', onCompareRooms);
+      cardEl.appendChild(compareRooms);
     }
 
     if (hotel.accessibilityNote) {

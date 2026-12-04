@@ -1,0 +1,358 @@
+import { hotels } from '../data/hotels.js';
+import { rooms } from '../data/rooms.js';
+import './roomcheckExperience.css';
+
+const STORAGE_KEY = 'roomcheck.compare.v1';
+
+export function initRoomCheckExperience({ onOpenRoom }) {
+  let selected = readSelection();
+  let modal = null;
+
+  function readSelection() {
+    try {
+      const values = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      return Array.isArray(values) ? values.filter((key) => rooms.some((room) => room.key === key)).slice(0, 3) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveSelection() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(selected));
+    updateCompareLabels();
+  }
+
+  function hotelFor(room) {
+    return hotels.find((hotel) => hotel.roomTypes.includes(room.key));
+  }
+
+  function updateCompareLabels() {
+    document.querySelectorAll('[data-rc-open-compare]').forEach((button) => {
+      const count = selected.length;
+      const label = button.dataset.rcBaseLabel || 'Compare rooms';
+      button.textContent = count ? `${label} (${count})` : label;
+    });
+  }
+
+  function button(label, className, action) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = className;
+    el.textContent = label;
+    el.addEventListener('click', action);
+    return el;
+  }
+
+  function closeModal() {
+    modal?.remove();
+    modal = null;
+  }
+
+  function openCompare(prefillKeys = []) {
+    closeModal();
+    for (const key of prefillKeys) {
+      if (rooms.some((room) => room.key === key) && !selected.includes(key) && selected.length < 3) selected.push(key);
+    }
+    saveSelection();
+
+    modal = document.createElement('div');
+    modal.className = 'rc-modal-backdrop';
+    modal.setAttribute('role', 'presentation');
+    const dialog = document.createElement('section');
+    dialog.className = 'rc-compare-dialog';
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'rc-compare-title');
+
+    const head = document.createElement('header');
+    head.className = 'rc-dialog-head';
+    const titleWrap = document.createElement('div');
+    const eyebrow = document.createElement('p');
+    eyebrow.className = 'rc-eyebrow';
+    eyebrow.textContent = 'ROOMCHECK / ROOM COMPARISON';
+    const title = document.createElement('h2');
+    title.id = 'rc-compare-title';
+    title.textContent = 'Find the room that fits.';
+    const intro = document.createElement('p');
+    intro.className = 'rc-dialog-intro';
+    intro.textContent = 'Choose up to three rooms from the existing RoomCheck catalogue. Compare their listed details, then open any room in the original 3D viewer.';
+    titleWrap.append(eyebrow, title, intro);
+    head.append(titleWrap, button('Close', 'rc-close', closeModal));
+
+    const content = document.createElement('div');
+    content.className = 'rc-compare-content';
+    const picker = document.createElement('div');
+    picker.className = 'rc-picker';
+    const pickerTitle = document.createElement('div');
+    pickerTitle.className = 'rc-section-head';
+    const pickerHeading = document.createElement('h3');
+    pickerHeading.textContent = 'Select rooms';
+    const count = document.createElement('span');
+    count.className = 'rc-count';
+    pickerTitle.append(pickerHeading, count);
+    const search = document.createElement('input');
+    search.className = 'rc-search';
+    search.type = 'search';
+    search.placeholder = 'Search hotel or room';
+    search.setAttribute('aria-label', 'Search hotel or room');
+    const list = document.createElement('div');
+    list.className = 'rc-room-options';
+    picker.append(pickerTitle, search, list);
+
+    const results = document.createElement('div');
+    results.className = 'rc-results';
+    content.append(picker, results);
+    dialog.append(head, content);
+    modal.appendChild(dialog);
+    modal.addEventListener('click', (event) => { if (event.target === modal) closeModal(); });
+    document.body.appendChild(modal);
+
+    function renderResults() {
+      results.replaceChildren();
+      const chosen = selected.map((key) => rooms.find((room) => room.key === key)).filter(Boolean);
+      const resultHead = document.createElement('div');
+      resultHead.className = 'rc-section-head';
+      const resultTitle = document.createElement('h3');
+      resultTitle.textContent = 'Your comparison';
+      const resultHint = document.createElement('span');
+      resultHint.className = 'rc-muted';
+      resultHint.textContent = chosen.length < 2 ? 'Select at least two rooms' : `${chosen.length} rooms selected`;
+      resultHead.append(resultTitle, resultHint);
+      results.appendChild(resultHead);
+
+      if (!chosen.length) {
+        const empty = document.createElement('div');
+        empty.className = 'rc-empty';
+        empty.textContent = 'Your comparison starts here. Choose two or three rooms on the left.';
+        results.appendChild(empty);
+        return;
+      }
+
+      const cards = document.createElement('div');
+      cards.className = 'rc-selected-grid';
+      chosen.forEach((room) => {
+        const hotel = hotelFor(room);
+        const card = document.createElement('article');
+        card.className = 'rc-selected-card';
+        const image = document.createElement('img');
+        image.src = `/assets/${room.photos?.[0] || ''}`;
+        image.alt = `${room.name} room photograph`;
+        image.onerror = () => { image.style.display = 'none'; };
+        const body = document.createElement('div');
+        const hotelName = document.createElement('p');
+        hotelName.className = 'rc-card-hotel';
+        hotelName.textContent = hotel?.shortName || hotel?.name || 'Hotel';
+        const roomName = document.createElement('h4');
+        roomName.textContent = room.name;
+        const meta = document.createElement('p');
+        meta.className = 'rc-card-meta';
+        meta.textContent = `${room.listedSize} · up to ${room.maxGuests} guests`;
+        const actions = document.createElement('div');
+        actions.className = 'rc-card-actions';
+        actions.append(
+          button('Open in 3D', 'rc-text-button', () => { closeModal(); onOpenRoom?.(hotel, room); }),
+          button('Remove', 'rc-remove-button', () => { selected = selected.filter((key) => key !== room.key); saveSelection(); renderOptions(); renderResults(); })
+        );
+        body.append(hotelName, roomName, meta, actions);
+        card.append(image, body);
+        cards.appendChild(card);
+      });
+      results.appendChild(cards);
+
+      if (chosen.length >= 2) {
+        const tableWrap = document.createElement('div');
+        tableWrap.className = 'rc-table-wrap';
+        const table = document.createElement('table');
+        table.className = 'rc-table';
+        const thead = document.createElement('thead');
+        const headerRow = document.createElement('tr');
+        const blank = document.createElement('th');
+        blank.textContent = 'ROOM DETAILS';
+        headerRow.appendChild(blank);
+        chosen.forEach((room) => {
+          const th = document.createElement('th');
+          th.textContent = room.name;
+          headerRow.appendChild(th);
+        });
+        thead.appendChild(headerRow);
+        table.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        const rows = [
+          ['Hotel', (r) => hotelFor(r)?.shortName || '—'],
+          ['Listed area', (r) => r.listedSize || 'Not listed'],
+          ['3D model footprint', (r) => Array.isArray(r.size3d) ? `${r.size3d[0]} × ${r.size3d[1]} × ${r.size3d[2]} m` : 'Not available'],
+          ['Bed configuration', (r) => r.beds || 'Not listed'],
+          ['Maximum guests', (r) => r.maxGuests ?? 'Not listed'],
+          ['Window / view type', (r) => r.windowView || 'Not specified'],
+        ];
+        rows.forEach(([label, value]) => {
+          const tr = document.createElement('tr');
+          const th = document.createElement('th');
+          th.scope = 'row';
+          th.textContent = label;
+          tr.appendChild(th);
+          chosen.forEach((room) => {
+            const td = document.createElement('td');
+            td.textContent = String(value(room));
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        tableWrap.appendChild(table);
+        results.appendChild(tableWrap);
+        const note = document.createElement('p');
+        note.className = 'rc-disclaimer';
+        note.textContent = 'Listed area is hotel listing information. 3D model footprint is RoomCheck’s model dimensions and may be estimated where the hotel does not publish internal measurements. A view label does not guarantee the view from an assigned room.';
+        results.appendChild(note);
+      }
+    }
+
+    function renderOptions() {
+      list.replaceChildren();
+      const term = search.value.trim().toLowerCase();
+      rooms.filter((room) => {
+        const hotel = hotelFor(room);
+        return `${room.name} ${hotel?.name || ''} ${hotel?.shortName || ''}`.toLowerCase().includes(term);
+      }).forEach((room) => {
+        const hotel = hotelFor(room);
+        const row = document.createElement('label');
+        row.className = 'rc-option';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = selected.includes(room.key);
+        checkbox.disabled = !checkbox.checked && selected.length >= 3;
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) {
+            if (selected.length < 3) selected.push(room.key);
+          } else selected = selected.filter((key) => key !== room.key);
+          saveSelection();
+          renderOptions();
+          renderResults();
+        });
+        const text = document.createElement('span');
+        const strong = document.createElement('strong');
+        strong.textContent = room.name;
+        const small = document.createElement('small');
+        small.textContent = `${hotel?.shortName || 'Hotel'} · ${room.listedSize} · max ${room.maxGuests}`;
+        text.append(strong, small);
+        row.append(checkbox, text);
+        list.appendChild(row);
+      });
+      count.textContent = `${selected.length} / 3 selected`;
+    }
+    search.addEventListener('input', renderOptions);
+    renderOptions();
+    renderResults();
+    dialog.querySelector('.rc-close')?.focus();
+  }
+
+  function createHome() {
+    const home = document.createElement('main');
+    home.id = 'rc-home';
+    home.className = 'rc-home';
+    const nav = document.createElement('nav');
+    nav.className = 'rc-home-nav';
+    const brand = document.createElement('a');
+    brand.className = 'rc-brand';
+    brand.href = '#top';
+    brand.innerHTML = '<span>ROOM</span>CHECK';
+    const navActions = document.createElement('div');
+    navActions.className = 'rc-nav-actions';
+    navActions.append(
+      button('Explore hotels', 'rc-nav-link', () => leaveHome()),
+      button('Compare rooms', 'rc-nav-compare', () => openCompare())
+    );
+    nav.append(brand, navActions);
+
+    const hero = document.createElement('section');
+    hero.className = 'rc-hero';
+    hero.innerHTML = `<div class="rc-hero-copy"><p class="rc-eyebrow">A MORE CONSIDERED WAY TO STAY</p><h1>See the room<br><em>before you book.</em></h1><p class="rc-hero-lede">Go beyond the photographs. Explore real room layouts, understand the space and compare the details that make a stay right for you.</p><div class="rc-hero-actions"><button class="rc-primary" type="button" data-rc-explore>Explore hotel rooms <span>↗</span></button><button class="rc-secondary" type="button" data-rc-open-compare>Compare rooms</button></div><p class="rc-hero-foot">EXPLORE · UNDERSTAND · DECIDE</p></div><div class="rc-hero-image"><img src="/assets/pullman_view_eiffel.jpg" alt="Hotel room view towards the Eiffel Tower"><div class="rc-image-caption"><span>ROOMCHECK ROOM COLLECTION</span><strong>See beyond the listing.</strong></div></div>`;
+    hero.querySelector('[data-rc-explore]').addEventListener('click', leaveHome);
+    hero.querySelector('[data-rc-open-compare]').addEventListener('click', () => openCompare());
+
+    const intro = document.createElement('section');
+    intro.className = 'rc-home-intro';
+    intro.innerHTML = '<div><p class="rc-eyebrow">THE ROOM IS THE DESTINATION</p><h2>Choose with<br><em>clarity.</em></h2></div><p>Hotel photos show you how a room looks. RoomCheck helps you understand how it lives — its listed area, layout, furniture, view context and the details worth checking before you book.</p>';
+
+    const collection = document.createElement('section');
+    collection.className = 'rc-collection';
+    const collectionHead = document.createElement('div');
+    collectionHead.className = 'rc-collection-head';
+    collectionHead.innerHTML = '<div><p class="rc-eyebrow">ROOMS TO EXPLORE</p><h2>Discover the collection</h2></div><button class="rc-text-button" type="button" data-rc-open-compare>Compare selected rooms ↗</button>';
+    collectionHead.querySelector('[data-rc-open-compare]').addEventListener('click', () => openCompare());
+    collection.appendChild(collectionHead);
+    const grid = document.createElement('div');
+    grid.className = 'rc-home-room-grid';
+    rooms.forEach((room) => {
+      const hotel = hotelFor(room);
+      const card = document.createElement('article');
+      card.className = 'rc-home-room-card';
+      const img = document.createElement('img');
+      img.src = `/assets/${room.photos?.[0] || ''}`;
+      img.alt = `${room.name} at ${hotel?.shortName || 'hotel'}`;
+      img.loading = 'lazy';
+      img.onerror = () => { img.style.visibility = 'hidden'; };
+      const details = document.createElement('div');
+      details.className = 'rc-home-room-details';
+      const hotelName = document.createElement('p');
+      hotelName.className = 'rc-card-hotel';
+      hotelName.textContent = hotel?.shortName || 'RoomCheck collection';
+      const name = document.createElement('h3');
+      name.textContent = room.name;
+      const meta = document.createElement('p');
+      meta.className = 'rc-card-meta';
+      meta.textContent = `${room.listedSize} · ${room.maxGuests} guests max`;
+      const actions = document.createElement('div');
+      actions.className = 'rc-home-card-actions';
+      actions.append(
+        button('Explore in 3D', 'rc-text-button', () => { leaveHome(); onOpenRoom?.(hotel, room); }),
+        button(selected.includes(room.key) ? '✓ Added' : '+ Compare', selected.includes(room.key) ? 'rc-added-button' : 'rc-add-button', () => {
+          if (selected.includes(room.key)) selected = selected.filter((key) => key !== room.key);
+          else if (selected.length < 3) selected.push(room.key);
+          else { openCompare(); return; }
+          saveSelection();
+          actions.querySelector('button:last-child').textContent = selected.includes(room.key) ? '✓ Added' : '+ Compare';
+          actions.querySelector('button:last-child').className = selected.includes(room.key) ? 'rc-added-button' : 'rc-add-button';
+        })
+      );
+      details.append(hotelName, name, meta, actions);
+      card.append(img, details);
+      grid.appendChild(card);
+    });
+    collection.appendChild(grid);
+
+    const decision = document.createElement('section');
+    decision.className = 'rc-decision-strip';
+    decision.innerHTML = '<div><p class="rc-eyebrow">A BETTER BOOKING DECISION</p><h2>More than a pretty picture.</h2><p>Use the existing RoomCheck 3D experience to inspect the room, then compare listed details and model dimensions side by side.</p></div>';
+    decision.appendChild(button('Open comparison studio ↗', 'rc-primary', () => openCompare()));
+
+    const footer = document.createElement('footer');
+    footer.className = 'rc-home-footer';
+    footer.innerHTML = '<span>ROOMCHECK</span><span>Understand the room before you reserve it.</span>';
+    home.append(nav, hero, intro, collection, decision, footer);
+    return home;
+  }
+
+  function leaveHome() {
+    document.getElementById('rc-home')?.classList.add('rc-home-leaving');
+    document.body.classList.remove('rc-home-active');
+    window.setTimeout(() => document.getElementById('rc-home')?.remove(), 350);
+  }
+
+  const home = createHome();
+  document.body.appendChild(home);
+  document.body.classList.add('rc-home-active');
+
+  const compareLauncher = button('Compare rooms', 'rc-floating-compare', () => openCompare());
+  document.body.appendChild(compareLauncher);
+
+  return {
+    openCompare,
+    closeHome: leaveHome,
+    addRoom(key) {
+      if (rooms.some((room) => room.key === key) && !selected.includes(key) && selected.length < 3) selected.push(key);
+      saveSelection();
+    },
+  };
+}

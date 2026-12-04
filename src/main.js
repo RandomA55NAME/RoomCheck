@@ -23,6 +23,7 @@ import { setExploreNavigation } from './ui/savedStays.js';
 import './style.css';
 import './ui/mobile.css';
 import { initMobileLayout } from './ui/mobileLayout.js';
+import { initRoomCheckExperience } from './ui/roomcheckExperience.js';
 
 /* ---------------------------------------------------------- renderer --- */
 
@@ -169,7 +170,10 @@ function makePlaceholderStage(name, bg, camY) {
   };
 }
 
+let roomcheckExperience = null;
+
 const hotelCard = createHotelCard({
+  onCompareRooms: () => roomcheckExperience?.openCompare(),
   toast,
   onComparePlans: (hotel) => openPlans(hotel, (room) => enterRoom(hotel, room)),
   onSelectRoom: (hotel, room) => {
@@ -436,4 +440,12 @@ for (const key of Object.keys(stages)) fitCamera(key);
 
 
 // Easy access from the devtools console while testing.
-window.__roomcheck = { goToStage, toast, stages };
+window.__roomcheck = { goToStage, toast, stages, enterRoom, state };
+
+// Additive luxury homepage + room comparison UI. The original globe/city/room
+// stages continue to run underneath; the new interface only overlays navigation.
+roomcheckExperience = initRoomCheckExperience({
+  onOpenRoom: (hotel, room) => {
+    if (hotel && room) enterRoom(hotel, room);
+  },
+});
