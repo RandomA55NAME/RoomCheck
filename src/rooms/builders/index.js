@@ -8,6 +8,7 @@ import { buildMea1br } from './mea1br.js';
 import { buildGhDeluxe, buildGhExec } from './ghStd.js';
 import { buildGhSuite } from './ghSuite.js';
 import { buildGhExecSuite } from './ghExecSuite.js';
+import { buildPullmanSupTwin } from './pullmanSupTwin.js';
 
 export const BUILDERS = {
   jwKing: buildJwKing,
@@ -18,6 +19,7 @@ export const BUILDERS = {
   ghExec: buildGhExec,
   ghSuite: buildGhSuite,
   ghExecSuite: buildGhExecSuite,
+  pullmanSupTwin: buildPullmanSupTwin,
 };
 
 // Short links: roomcheck…/#g-suite opens straight into that room.
@@ -30,6 +32,7 @@ export const ROOM_HASH = {
   ghExec: 'g-executive',
   ghSuite: 'g-suite',
   ghExecSuite: 'g-executive-suite',
+  pullmanSupTwin: 'pullman-superior-twin',
 };
 
 // Built room contexts used only for their plan data (floor-plan comparison,

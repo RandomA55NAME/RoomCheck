@@ -49,7 +49,7 @@ export const hotels = [
     address: '18 Avenue de Suffren (entrance 22 Rue Jean Rey) · 350 m from the Eiffel Tower',
     lat: 48.855976,
     lon: 2.293221,
-    roomTypes: [], // 3D rooms come in the next step, from the listing photos
+    roomTypes: ['pullmanSupTwin'], // 3D rooms come in the next step, from the listing photos
     officialLink: 'https://pullman.accor.com/en/hotels/paris/7229.html',
     factsLine: '11 floors · 430 rooms · most with a balcony · 10 accessible rooms',
     note: '🛏 3D rooms coming next: Classic (27 m²), Superior Eiffel view (26 m²), Deluxe Eiffel view (32 m²) and Junior Suite (43 m²).',

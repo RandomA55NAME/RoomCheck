@@ -161,4 +161,33 @@ export const rooms = [
     ],
     windowView: 'sea',
   },
+  {
+    key: 'pullmanSupTwin',
+    name: 'Superior Room, 2 Single Beds, Eiffel Tower View, High Floor',
+    listedSize: '26 m²',
+    size3d: [3.7, 7.03, 2.6], // listing gives only the area; width × length is modelled (see notes/room-layouts.md)
+    beds: '2 Single (twin) beds',
+    maxGuests: 2,
+    facts: [
+      '26 m² / 279 sq ft',
+      'Max 2 guests, 2 single beds',
+      'High floor, Eiffel Tower view',
+      'Flat-screen TV with free movies, high-speed Wi-Fi, air conditioning',
+      '100% non-smoking hotel',
+    ],
+    warnings: [
+      'Accor lists the views for this room as \u201cGarden View or Historic side view\u201d even though the room name says Eiffel Tower View. Ask the hotel to confirm the view when you book.',
+      'The listing does not publish this room\u2019s width × length, the bed sizes or the ceiling height. The 3D model uses 3.70 × 7.03 m (= 26 m²), 1.0 × 2.0 m beds and a 2.6 m ceiling, so check measurements with the hotel.',
+      'No balcony is listed for this room type (the Deluxe rooms have one).',
+    ],
+    photos: [
+      'pullman_sup_twin_bed.jpg',
+      'pullman_sup_twin_view.jpg',
+      'pullman_sup_twin_desk.jpg',
+      'pullman_sup_twin_desk2.jpg',
+      'pullman_sup_twin_bath.jpg',
+      'pullman_view_eiffel.jpg',
+    ],
+    windowView: 'paris', // view_paris_day / view_paris_night
+  },
 ];
