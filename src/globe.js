@@ -320,6 +320,7 @@ export function createGlobeStage({ renderer, onArrive, toast }) {
     { keys: ['jw', 'bukit bintang', 'starhill'], hotel: 'jw' },
     { keys: ['apartment', 'kia peng', 'executive', 'klcc'], hotel: 'mea' },
     { keys: ['gurney', 'g hotel', 'penang', 'george town'], hotel: 'ghotel' },
+    { keys: ['pullman', 'eiffel', 'paris', 'france', 'suffren'], hotel: 'pullman' },
     { keys: ['marriott', 'kuala', 'kl', 'malaysia'], place: 'kl' },
   ];
 

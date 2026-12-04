@@ -16,4 +16,11 @@ export const places = [
     lon: 100.310710,
     hotels: ['ghotel'],
   },
+  {
+    key: 'paris',
+    name: 'Paris · Eiffel Tower',
+    lat: 48.855976,
+    lon: 2.293221,
+    hotels: ['pullman'],
+  },
 ];

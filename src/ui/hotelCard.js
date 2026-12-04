@@ -208,7 +208,8 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
 
     const hero = document.createElement('img');
     hero.className = 'hotel-card-hero';
-    hero.src = `assets/${heroFile}`;
+    if (heroFile) hero.src = `assets/${heroFile}`;
+    else hero.style.display = 'none'; // no photo yet (e.g. rooms not modelled)
     hero.alt = `${hotel.name} photo`;
     hero.loading = 'lazy';
 
@@ -235,7 +236,7 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
     }
 
     const sectionTitle = document.createElement('h3');
-    sectionTitle.textContent = 'Room types — click to walk inside';
+    sectionTitle.textContent = hotel.roomTypes.length ? 'Room types — click to walk inside' : 'Room types';
     cardEl.appendChild(sectionTitle);
 
     const roomTypes = hotel.roomTypes.map((key) => rooms.find((r) => r.key === key));
@@ -259,7 +260,7 @@ export function createHotelCard({ onSelectRoom, onComparePlans, toast }) {
     a11yBtn.title = 'Can a 0.72 m wheelchair get from the door to the bathroom, bedside and window?';
     a11yBtn.addEventListener('click', () => setA11y(!a11yOn));
     setA11y(a11yOn);
-    cardEl.append(a11yBtn, list);
+    if (rows.length) cardEl.append(a11yBtn, list);
 
     // Booking widget (shared stay state; badges above react to it).
     cardEl.appendChild(createBookingWidget({ hotel, toast }));

@@ -10,6 +10,7 @@ import './ui/dayNight.js'; // self-initializes: buttons + N key
 import { createGlobeStage } from './globe.js';
 import { createKLStage } from './city/kl.js';
 import { createPenangStage } from './city/penang.js';
+import { createParisStage } from './city/paris.js';
 import { createRoomStage } from './roomStage.js';
 import { createHotelCard } from './ui/hotelCard.js';
 import { createRoomMatch } from './ui/roomMatch.js';
@@ -62,6 +63,7 @@ const STAGE_NOTES = {
   globe: 'Earth imagery: NASA Blue Marble',
   city: 'Stylised neighbourhood · positions approximate',
   penang: 'Stylised neighbourhood · positions approximate',
+  paris: 'Stylised neighbourhood · positions approximate',
   room: 'Layout estimated from listing photos + listed size · not an official floor plan',
 };
 
@@ -213,7 +215,7 @@ setExploreNavigation(({ hotel, room }) => {
   state.hotel = hotel;
   state.room = null;
   hotelCard.open(hotel);
-  const cityStageKey = state.place && state.place.key === 'kl' ? 'city' : 'penang';
+  const cityStageKey = stageForPlace(state.place);
   goToStage(cityStageKey, { flyHotel: true });
 });
 
@@ -247,6 +249,17 @@ const penangStage = createPenangStage({
   onSelectHotel: (hotel) => selectHotel(hotel, penangStage),
 });
 
+const parisStage = createParisStage({
+  renderer,
+  toast,
+  onSelectHotel: (hotel) => selectHotel(hotel, parisStage),
+});
+
+// Which city stage a place opens in.
+function stageForPlace(place) {
+  return { kl: 'city', penang: 'penang', paris: 'paris' }[place?.key] || 'penang';
+}
+
 const stages = {
   globe: createGlobeStage({
     renderer,
@@ -255,15 +268,12 @@ const stages = {
       state.place = place;
       state.hotel = null;
       state.room = null;
-      if (place.key === 'kl') {
-        goToStage('city');
-      } else {
-        goToStage('penang');
-      }
+      goToStage(stageForPlace(place));
     },
   }),
   city: klStage,
   penang: penangStage,
+  paris: parisStage,
   room: createRoomStage({
     renderer,
     toast,
@@ -290,7 +300,7 @@ const state = { place: null, hotel: null, room: null };
 
 function crumbsFor(key) {
   const entries = [{ label: '🌏 Earth', stage: 'globe' }];
-  const cityStageKey = state.place && state.place.key === 'kl' ? 'city' : 'penang';
+  const cityStageKey = stageForPlace(state.place);
   if (key !== 'globe' && state.place) {
     entries.push({ label: state.place.name, stage: cityStageKey });
   }
