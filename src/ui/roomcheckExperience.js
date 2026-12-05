@@ -5,6 +5,8 @@ import './roomcheckExperience.css';
 import { createRoomDecision } from './roomDecision.js';
 
 const STORAGE_KEY = 'roomcheck.compare.v1';
+// Read before the app's startup tidies the address bar.
+const START_HASH = window.location.hash;
 
 // skipHome: open straight into the app (e.g. a shared room link).
 // onHomeFrame(rect, k): keeps the live 3D Earth framed in the homepage window
@@ -261,41 +263,96 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
     dialog.querySelector('.rc-close')?.focus();
   }
 
+  // Split a headline into masked lines of words that rise one after another.
+  function splitHeadline(lineDefs, baseDelay = 0, step = 70) {
+    let n = 0;
+    return lineDefs
+      .map(({ text, em }) => `<span class="rc-line${em ? ' rc-em' : ''}">${text
+        .split(' ')
+        .map((w) => `<span class="rc-w" style="--d:${baseDelay + step * n++}ms">${w}</span>`)
+        .join('')}</span>`)
+      .join('');
+  }
+
+  const SLIDES = [
+    { kicker: 'EXPLORE WITH CONFIDENCE', title: ['From the view', 'to the floor plan.'] },
+    { kicker: 'WALK IT BEFORE YOU BOOK', title: ['Every metre,', 'before you arrive.'] },
+    { kicker: 'COMPARE WITH CLARITY', title: ['Two rooms.', 'One clearer choice.'] },
+  ];
+
   function createHome() {
     const home = document.createElement('main');
     home.id = 'rc-home';
     home.className = 'rc-home';
+
+    /* header */
     const nav = document.createElement('nav');
-    nav.className = 'rc-home-nav';
-    const brand = document.createElement('a');
-    brand.className = 'rc-brand';
-    brand.href = '#top';
-    brand.innerHTML = '<span>ROOM</span>CHECK';
-    const navActions = document.createElement('div');
-    navActions.className = 'rc-nav-actions';
-    navActions.append(
-      button('Explore hotels', 'rc-nav-link', () => leaveHome()),
-      button('Find my room', 'rc-nav-link rc-nav-decision', () => decisionEngine.open()),
-      button('Compare rooms', 'rc-nav-compare', () => openCompare())
-    );
-    nav.append(brand, navActions);
+    nav.className = 'rc-home-nav rc-nav2';
+    nav.innerHTML = `<a class="rc-brand2" href="#top" aria-label="RoomCheck home">ROOMCHECK<span>.</span></a>
+      <div class="rc-nav2-links">
+        <button type="button" class="rc-ul" data-go="explore">Explore</button>
+        <button type="button" class="rc-ul" data-go="decision">Room decision</button>
+        <button type="button" class="rc-ul" data-go="compare">Compare</button>
+      </div>
+      <button type="button" class="rc-nav2-cta rc-magnetic" data-rc-explore>Open 3D experience <span aria-hidden="true">↗</span></button>`;
+    nav.querySelector('[data-go="explore"]').addEventListener('click', () => home.querySelector('.rc-collection')?.scrollIntoView({ behavior: 'smooth' }));
+    nav.querySelector('[data-go="decision"]').addEventListener('click', () => decisionEngine.open());
+    nav.querySelector('[data-go="compare"]').addEventListener('click', () => openCompare());
+    nav.querySelector('.rc-brand2').addEventListener('click', (e) => { e.preventDefault(); home.scrollTo({ top: 0, behavior: 'smooth' }); });
 
+    /* hero: copy on the left, the LIVE 3D Earth on the right */
     const hero = document.createElement('section');
-    hero.className = 'rc-hero';
-    hero.innerHTML = `<div class="rc-hero-copy"><p class="rc-eyebrow" data-rv style="--d:0ms">A MORE CONSIDERED WAY TO STAY</p><h1><span class="rc-line"><span style="--d:80ms">See the room</span></span><span class="rc-line"><span style="--d:190ms"><em>before you book.</em></span></span></h1><p class="rc-hero-lede" data-rv style="--d:380ms">Go beyond the photographs. Explore real room layouts, understand the space and compare the details that make a stay right for you.</p><div class="rc-hero-actions" data-rv style="--d:500ms"><button class="rc-primary rc-magnetic" type="button" data-rc-explore>Explore hotel rooms <span>↗</span></button><button class="rc-secondary rc-magnetic" type="button" data-rc-open-compare>Compare rooms</button><button class="rc-secondary rc-magnetic" type="button" data-rc-open-decision>Find my room</button></div><p class="rc-hero-foot" data-rv style="--d:620ms">EXPLORE · UNDERSTAND · DECIDE</p></div><div class="rc-earth-slot"><button class="rc-earth-window" type="button" data-rc-earth aria-label="Explore the 3D Earth"><span class="rc-image-caption rc-earth-caption"><span>LIVE 3D EARTH · KL · PENANG · PARIS</span><strong>Tap the Earth to explore ↗</strong></span></button></div>`;
-    // Explore / the Earth window are wired in mountHome() (they drive the transition).
-    hero.querySelector('[data-rc-open-compare]').addEventListener('click', () => openCompare());
-    hero.querySelector('[data-rc-open-decision]').addEventListener('click', () => decisionEngine.open());
+    hero.className = 'rc-hero rc-hero2';
+    hero.innerHTML = `<div class="rc-hero-copy rc-hero2-copy">
+        <p class="rc-eyebrow2" data-rv style="--d:0ms"><span class="rc-eyebrow-line"></span>A more considered way to choose a stay</p>
+        <h1 class="rc-h1">${splitHeadline([{ text: 'Know the room' }, { text: 'before you book.', em: true }], 120, 85)}</h1>
+        <p class="rc-hero2-lede" data-rv style="--d:620ms">Hotel photos show you how a room looks. RoomCheck helps you understand how it lives — with immersive 3D exploration, clear room details and side-by-side comparisons.</p>
+        <div class="rc-hero2-actions" data-rv style="--d:740ms">
+          <button class="rc-btn-dark rc-magnetic" type="button" data-rc-explore>Explore hotel rooms <span>↗</span></button>
+          <button class="rc-textlink" type="button" data-rc-how>Discover how it works <span class="rc-bob">↓</span></button>
+        </div>
+        <div class="rc-proof">
+          <div style="--d:900ms"><strong>3D</strong><span>Walk-through rooms</span></div>
+          <div style="--d:1000ms"><strong>Real</strong><span>Listing details</span></div>
+          <div style="--d:1100ms"><strong>Clear</strong><span>Room comparisons</span></div>
+        </div>
+      </div>
+      <div class="rc-earth-slot">
+        <button class="rc-earth-window" type="button" data-rc-earth aria-label="Explore the 3D Earth">
+          <span class="rc-earth-shade" aria-hidden="true"></span>
+          <span class="rc-slide-index"><b class="rc-slide-num">01</b> <i>/</i> 03</span>
+          <span class="rc-slide-progress"><span></span></span>
+          <span class="rc-slide">
+            <span class="rc-slide-kicker"></span>
+            <span class="rc-slide-title"></span>
+            <span class="rc-slide-line"></span>
+            <span class="rc-slide-foot">ROOMCHECK · LIVE 3D EARTH · TAP TO EXPLORE ↗</span>
+          </span>
+        </button>
+      </div>
+      <div class="rc-hero2-bottom" data-rv style="--d:1200ms"><span>Designed around the room, not just the reservation</span><span class="rc-scrollcue">Scroll to explore <span class="rc-bob">↓</span></span></div>`;
+    hero.querySelector('[data-rc-how]').addEventListener('click', () => home.querySelector('.rc-how')?.scrollIntoView({ behavior: 'smooth' }));
+    hero.querySelector('.rc-scrollcue').addEventListener('click', () => home.querySelector('.rc-marquee')?.scrollIntoView({ behavior: 'smooth' }));
 
+    /* ticker */
+    const marquee = document.createElement('div');
+    marquee.className = 'rc-marquee';
+    const tick = `<span>Kuala Lumpur</span><i>✦</i><span>Penang</span><i>✦</i><span>Paris</span><i>✦</i><em>walk it before you book it</em><i>✦</i><span>${rooms.length} room types</span><i>✦</i><span>${hotels.length} hotels</span><i>✦</i>`;
+    marquee.innerHTML = `<div class="rc-marquee-track">${tick}${tick}${tick}</div>`;
+
+    /* how it works */
     const intro = document.createElement('section');
-    intro.className = 'rc-home-intro';
-    intro.innerHTML = '<div data-rvs><p class="rc-eyebrow">THE ROOM IS THE DESTINATION</p><h2>Choose with<br><em>clarity.</em></h2></div><p data-rvs style="--d:150ms">Hotel photos show you how a room looks. RoomCheck helps you understand how it lives — its listed area, layout, furniture, view context and the details worth checking before you book.</p>';
+    intro.className = 'rc-how';
+    intro.innerHTML = `<div class="rc-how-head rc-split" data-rvs><p class="rc-eyebrow2"><span class="rc-eyebrow-line"></span>The RoomCheck approach</p><h2>${splitHeadline([{ text: 'A better view of' }, { text: "what you're booking.", em: true }], 0, 60)}</h2></div>
+      <div class="rc-how-item" data-rvs style="--d:100ms"><span>01</span><div><strong>Explore in 3D</strong><p>Walk through modelled rooms at real scale, with the view outside the window.</p></div></div>
+      <div class="rc-how-item" data-rvs style="--d:220ms"><span>02</span><div><strong>Understand the details</strong><p>Listed area, beds, guests, accessibility and the notes worth checking.</p></div></div>
+      <div class="rc-how-item" data-rvs style="--d:340ms"><span>03</span><div><strong>Choose with clarity</strong><p>Compare rooms side by side and see how each one fits your priorities.</p></div></div>`;
 
     const collection = document.createElement('section');
     collection.className = 'rc-collection';
     const collectionHead = document.createElement('div');
     collectionHead.className = 'rc-collection-head';
-    collectionHead.innerHTML = '<div data-rvs><p class="rc-eyebrow">ROOMS TO EXPLORE</p><h2>Discover the collection</h2></div><button class="rc-text-button" type="button" data-rc-open-compare>Compare selected rooms ↗</button>';
+    collectionHead.innerHTML = `<div class="rc-split" data-rvs><p class="rc-eyebrow2"><span class="rc-eyebrow-line"></span>The room collection · <b class="rc-count" data-to="${rooms.length}">00</b> room types · <b class="rc-count" data-to="${hotels.length}">00</b> hotels</p><h2>${splitHeadline([{ text: 'Find a room that' }, { text: 'feels right.', em: true }], 0, 60)}</h2></div><button class="rc-text-button rc-ul" type="button" data-rc-open-compare>Compare selected rooms ↗</button>`;
     collectionHead.querySelector('[data-rc-open-compare]').addEventListener('click', () => openCompare());
     collection.appendChild(collectionHead);
     const grid = document.createElement('div');
@@ -346,7 +403,7 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
 
     const decision = document.createElement('section');
     decision.className = 'rc-decision-strip';
-    decision.innerHTML = '<div data-rvs><p class="rc-eyebrow">A BETTER BOOKING DECISION</p><h2>More than a pretty picture.</h2><p>Use the existing RoomCheck 3D experience to inspect the room, then compare listed details and model dimensions side by side.</p></div>';
+    decision.innerHTML = `<div class="rc-split" data-rvs><p class="rc-eyebrow2"><span class="rc-eyebrow-line"></span>A better booking decision</p><h2>${splitHeadline([{ text: 'More than a' }, { text: 'pretty picture.', em: true }], 0, 60)}</h2><p>Use the RoomCheck 3D experience to inspect the room, then compare listed details and model dimensions side by side.</p></div>`;
     const decisionActions = document.createElement('div');
     decisionActions.className = 'rc-home-decision-actions';
     decisionActions.append(
@@ -357,8 +414,8 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
 
     const footer = document.createElement('footer');
     footer.className = 'rc-home-footer';
-    footer.innerHTML = '<span>ROOMCHECK</span><span>Understand the room before you reserve it.</span>';
-    home.append(nav, hero, intro, collection, decision, footer);
+    footer.innerHTML = '<span class="rc-brand2">ROOMCHECK<span>.</span></span><span>See beyond the photographs. Understand the room before you book.</span>';
+    home.append(nav, hero, marquee, intro, collection, decision, footer);
     return home;
   }
 
@@ -431,6 +488,59 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
     root.querySelectorAll('[data-rvs]').forEach((el) => io.observe(el));
   }
 
+  // Captions over the Earth rotate every few seconds (01 / 03 …), each line
+  // sliding out of view as the next one slides in, with a progress hairline.
+  function startSlides(root) {
+    const win = root.querySelector('.rc-earth-window');
+    const kicker = win.querySelector('.rc-slide-kicker');
+    const title = win.querySelector('.rc-slide-title');
+    const num = win.querySelector('.rc-slide-num');
+    const bar = win.querySelector('.rc-slide-progress > span');
+    let i = 0;
+    const show = (k) => {
+      const sl = SLIDES[k];
+      kicker.innerHTML = `<span class="rc-line"><span>${sl.kicker}</span></span>`;
+      title.innerHTML = sl.title.map((t, j) => `<span class="rc-line"><span style="--d:${120 + j * 110}ms">${t}</span></span>`).join('');
+      num.textContent = String(k + 1).padStart(2, '0');
+      win.classList.remove('rc-slide-in');
+      bar.style.animation = 'none';
+      void win.offsetWidth; // restart transitions + the progress bar
+      win.classList.add('rc-slide-in');
+      bar.style.animation = '';
+    };
+    show(0);
+    const timer = setInterval(() => {
+      if (!root.isConnected) { clearInterval(timer); return; }
+      if (busy) return;
+      win.classList.add('rc-slide-out');
+      setTimeout(() => { win.classList.remove('rc-slide-out'); i = (i + 1) % SLIDES.length; show(i); }, 650);
+    }, 5600);
+  }
+  // Gentle depth: the hero copy drifts slower than the page as you scroll,
+  // and numbers count up when their section comes into view.
+  function parallax(root) {
+    const copy = root.querySelector('.rc-hero2-copy');
+    root.addEventListener('scroll', () => {
+      const y = root.scrollTop;
+      if (copy && y < window.innerHeight * 1.2) copy.style.transform = `translateY(${y * 0.18}px)`;
+    }, { passive: true });
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        io.unobserve(e.target);
+        const to = Number(e.target.dataset.to) || 0;
+        const t0 = performance.now();
+        const run = (now) => {
+          const t = Math.min(1, (now - t0) / 1100);
+          e.target.textContent = String(Math.round(to * (1 - (1 - t) ** 3))).padStart(2, '0');
+          if (t < 1) requestAnimationFrame(run);
+        };
+        requestAnimationFrame(run);
+      }
+    }, { root, threshold: 0.6 });
+    root.querySelectorAll('.rc-count').forEach((el) => io.observe(el));
+  }
+
   function mountHome() {
     homeEl = createHome();
     homeEl.querySelectorAll('[data-rc-explore], [data-rc-earth]').forEach((el) => el.addEventListener('click', () => leaveHome()));
@@ -438,6 +548,8 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
     document.body.classList.add('rc-home-active');
     magnetic(homeEl);
     scrollReveal(homeEl);
+    startSlides(homeEl);
+    parallax(homeEl);
     updateCompareLabels();
     cancelAnimationFrame(frameRaf);
     trackEarth();
@@ -453,6 +565,11 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
     const small = { left: slot.left + slot.width * 0.32, top: slot.top + slot.height * 0.32, width: slot.width * 0.36, height: slot.height * 0.36 };
     placeWindow(win, small, 999);
     requestAnimationFrame(() => homeEl?.classList.add('rc-in'));
+    // Old home.html links forward here with #explore / #decision / #compare.
+    const h = START_HASH;
+    if (h === '#explore') setTimeout(() => homeEl?.querySelector('.rc-collection')?.scrollIntoView({ behavior: 'smooth' }), 900);
+    else if (h === '#decision') setTimeout(() => decisionEngine.open(), 900);
+    else if (h === '#compare') setTimeout(() => openCompare(), 900);
     await animate(1500, (t) => {
       if (my !== motionToken) return;
       const e = easeOut(t);
