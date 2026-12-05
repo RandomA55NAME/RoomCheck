@@ -1,4 +1,5 @@
 # RoomCheck
+![Uploading GitHub avatar · dark@2x.png…]()
 
 See the real size of a hotel room before you book.
 
