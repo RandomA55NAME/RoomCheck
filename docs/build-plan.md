@@ -6,7 +6,7 @@ This folder holds **no code**. It has everything ILMUcode needs to build RoomChe
 | --- | --- |
 | `prompts/` | The prompts to paste into ILMUcode, one file per step, in order |
 | `notes/` | The exact data (hotels, rooms, sizes) and room layouts the prompts refer to |
-| `reference/` | Screenshots of the prototype, showing what each screen should look like |
+| `reference/` | Screenshots of the earlier prototype, showing what each screen should look like (folder removed on 5 Dec; still in the first commit's history) |
 | `public/assets/` | All images the app uses (photos, textures, window views, world map) |
 | `extras/` | The original HDRI file (not needed by the app; keep it out of GitHub) |
 
