@@ -9,7 +9,7 @@ const STORAGE_KEY = 'roomcheck.compare.v1';
 // skipHome: open straight into the app (e.g. a shared room link).
 // onHomeFrame(rect, k): keeps the live 3D Earth framed in the homepage window
 // (k = 1) and glides it out to full screen (k → 0) when the visitor explores.
-export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFrame = () => {} }) {
+export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFrame = () => {}, onLeaveHome = () => {} }) {
   let selected = readSelection();
   let modal = null;
   const decisionEngine = createRoomDecision({
@@ -282,22 +282,20 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
 
     const hero = document.createElement('section');
     hero.className = 'rc-hero';
-    hero.innerHTML = `<div class="rc-hero-copy"><p class="rc-eyebrow">A MORE CONSIDERED WAY TO STAY</p><h1>See the room<br><em>before you book.</em></h1><p class="rc-hero-lede">Go beyond the photographs. Explore real room layouts, understand the space and compare the details that make a stay right for you.</p><div class="rc-hero-actions"><button class="rc-primary" type="button" data-rc-explore>Explore hotel rooms <span>↗</span></button><button class="rc-secondary" type="button" data-rc-open-compare>Compare rooms</button><button class="rc-secondary" type="button" data-rc-open-decision>Find my room</button></div><p class="rc-hero-foot">EXPLORE · UNDERSTAND · DECIDE</p></div><button class="rc-earth-window" type="button" data-rc-earth aria-label="Explore the 3D Earth"><span class="rc-image-caption rc-earth-caption"><span>LIVE 3D EARTH · KL · PENANG · PARIS</span><strong>Tap the Earth to explore ↗</strong></span></button>`;
-    // The window shows the real 3D globe running underneath this page.
-    hero.querySelector('[data-rc-explore]').addEventListener('click', () => leaveHome());
-    hero.querySelector('[data-rc-earth]').addEventListener('click', () => leaveHome());
+    hero.innerHTML = `<div class="rc-hero-copy"><p class="rc-eyebrow" data-rv style="--d:0ms">A MORE CONSIDERED WAY TO STAY</p><h1><span class="rc-line"><span style="--d:80ms">See the room</span></span><span class="rc-line"><span style="--d:190ms"><em>before you book.</em></span></span></h1><p class="rc-hero-lede" data-rv style="--d:380ms">Go beyond the photographs. Explore real room layouts, understand the space and compare the details that make a stay right for you.</p><div class="rc-hero-actions" data-rv style="--d:500ms"><button class="rc-primary rc-magnetic" type="button" data-rc-explore>Explore hotel rooms <span>↗</span></button><button class="rc-secondary rc-magnetic" type="button" data-rc-open-compare>Compare rooms</button><button class="rc-secondary rc-magnetic" type="button" data-rc-open-decision>Find my room</button></div><p class="rc-hero-foot" data-rv style="--d:620ms">EXPLORE · UNDERSTAND · DECIDE</p></div><div class="rc-earth-slot"><button class="rc-earth-window" type="button" data-rc-earth aria-label="Explore the 3D Earth"><span class="rc-image-caption rc-earth-caption"><span>LIVE 3D EARTH · KL · PENANG · PARIS</span><strong>Tap the Earth to explore ↗</strong></span></button></div>`;
+    // Explore / the Earth window are wired in mountHome() (they drive the transition).
     hero.querySelector('[data-rc-open-compare]').addEventListener('click', () => openCompare());
     hero.querySelector('[data-rc-open-decision]').addEventListener('click', () => decisionEngine.open());
 
     const intro = document.createElement('section');
     intro.className = 'rc-home-intro';
-    intro.innerHTML = '<div><p class="rc-eyebrow">THE ROOM IS THE DESTINATION</p><h2>Choose with<br><em>clarity.</em></h2></div><p>Hotel photos show you how a room looks. RoomCheck helps you understand how it lives — its listed area, layout, furniture, view context and the details worth checking before you book.</p>';
+    intro.innerHTML = '<div data-rvs><p class="rc-eyebrow">THE ROOM IS THE DESTINATION</p><h2>Choose with<br><em>clarity.</em></h2></div><p data-rvs style="--d:150ms">Hotel photos show you how a room looks. RoomCheck helps you understand how it lives — its listed area, layout, furniture, view context and the details worth checking before you book.</p>';
 
     const collection = document.createElement('section');
     collection.className = 'rc-collection';
     const collectionHead = document.createElement('div');
     collectionHead.className = 'rc-collection-head';
-    collectionHead.innerHTML = '<div><p class="rc-eyebrow">ROOMS TO EXPLORE</p><h2>Discover the collection</h2></div><button class="rc-text-button" type="button" data-rc-open-compare>Compare selected rooms ↗</button>';
+    collectionHead.innerHTML = '<div data-rvs><p class="rc-eyebrow">ROOMS TO EXPLORE</p><h2>Discover the collection</h2></div><button class="rc-text-button" type="button" data-rc-open-compare>Compare selected rooms ↗</button>';
     collectionHead.querySelector('[data-rc-open-compare]').addEventListener('click', () => openCompare());
     collection.appendChild(collectionHead);
     const grid = document.createElement('div');
@@ -306,6 +304,8 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
       const hotel = hotelFor(room);
       const card = document.createElement('article');
       card.className = 'rc-home-room-card';
+      card.dataset.rvs = '';
+      card.style.setProperty('--d', `${(grid.children.length % 3) * 110}ms`);
       const img = document.createElement('img');
       img.src = `/assets/${room.photos?.[0] || ''}`;
       img.alt = `${room.name} at ${hotel?.shortName || 'hotel'}`;
@@ -346,7 +346,7 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
 
     const decision = document.createElement('section');
     decision.className = 'rc-decision-strip';
-    decision.innerHTML = '<div><p class="rc-eyebrow">A BETTER BOOKING DECISION</p><h2>More than a pretty picture.</h2><p>Use the existing RoomCheck 3D experience to inspect the room, then compare listed details and model dimensions side by side.</p></div>';
+    decision.innerHTML = '<div data-rvs><p class="rc-eyebrow">A BETTER BOOKING DECISION</p><h2>More than a pretty picture.</h2><p>Use the existing RoomCheck 3D experience to inspect the room, then compare listed details and model dimensions side by side.</p></div>';
     const decisionActions = document.createElement('div');
     decisionActions.className = 'rc-home-decision-actions';
     decisionActions.append(
@@ -362,61 +362,168 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
     return home;
   }
 
-  // Keep the live Earth framed in the homepage window while the page is up
-  // (it follows scrolling and resizing).
+  /* ---------------------------------------------------------- motion */
+  // The Earth window is the hinge of every transition:
+  //  • first visit: it opens up from a small frame while the headline rises;
+  //  • Explore: the text slides away and the window EXPANDS to fill the
+  //    screen, the live globe inside it, handing over to the full 3D Earth;
+  //  • coming home: the reverse — the full-screen Earth shrinks back into
+  //    its frame while the page flows in around it.
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const easeIO = (t) => (t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2); // quart in-out
+  const easeOut = (t) => 1 - (1 - t) ** 4;
+  const smooth = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const lerpRect = (a, b, t) => ({
+    left: a.left + (b.left - a.left) * t, top: a.top + (b.top - a.top) * t,
+    width: a.width + (b.width - a.width) * t, height: a.height + (b.height - a.height) * t,
+  });
+  const fullRect = () => ({ left: 0, top: 0, width: window.innerWidth, height: window.innerHeight });
+  let homeEl = null;
   let frameK = 1;
   let frameRaf = 0;
-  let leaving = false;
+  let busy = false;
+  let motionToken = 0; // a newer transition cancels an older one
+
   function trackEarth() {
-    const win = document.querySelector('#rc-home .rc-earth-window');
-    if (win) onHomeFrame(win.getBoundingClientRect(), frameK);
+    const win = homeEl?.querySelector('.rc-earth-window');
+    if (win) {
+      const r = win.getBoundingClientRect();
+      onHomeFrame({ left: r.left, top: r.top, width: r.width, height: r.height }, frameK);
+    }
     frameRaf = requestAnimationFrame(trackEarth);
   }
+  function placeWindow(win, rect, radius) {
+    win.classList.add('rc-flying');
+    Object.assign(win.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`, borderRadius: `${radius}px` });
+  }
+  function dockWindow(win) {
+    win.classList.remove('rc-flying');
+    for (const k of ['left', 'top', 'width', 'height', 'borderRadius']) win.style[k] = '';
+  }
+  function animate(duration, frame) {
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const tick = (now) => {
+        const t = reduced ? 1 : Math.min(1, (now - t0) / duration);
+        frame(t);
+        if (t < 1) requestAnimationFrame(tick);
+        else resolve();
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+  // Buttons lean toward the cursor and spring back.
+  function magnetic(root) {
+    root.querySelectorAll('.rc-magnetic').forEach((el) => {
+      el.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const r = el.getBoundingClientRect();
+        el.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * 0.22}px, ${(e.clientY - r.top - r.height / 2) * 0.35}px)`;
+      });
+      el.addEventListener('pointerleave', () => { el.style.transform = ''; });
+    });
+  }
+  // Sections and room cards rise in as they scroll into view.
+  function scrollReveal(root) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+    }, { root, threshold: 0.15 });
+    root.querySelectorAll('[data-rvs]').forEach((el) => io.observe(el));
+  }
 
-  // Explore: the cream page dissolves while the Earth glides out of its
-  // window to the centre and grows to full screen. quick = straight into a
-  // room (no glide; the room stage fades in on its own).
-  function leaveHome({ quick = false } = {}) {
-    const homeEl = document.getElementById('rc-home');
-    if (!homeEl || leaving) return;
-    leaving = true;
-    const win = homeEl.querySelector('.rc-earth-window');
-    const rect = win?.getBoundingClientRect();
-    const visible = rect && rect.bottom > 0 && rect.top < window.innerHeight;
+  function mountHome() {
+    homeEl = createHome();
+    homeEl.querySelectorAll('[data-rc-explore], [data-rc-earth]').forEach((el) => el.addEventListener('click', () => leaveHome()));
+    document.body.appendChild(homeEl);
+    document.body.classList.add('rc-home-active');
+    magnetic(homeEl);
+    scrollReveal(homeEl);
+    updateCompareLabels();
+    cancelAnimationFrame(frameRaf);
+    trackEarth();
+    return homeEl.querySelector('.rc-earth-window');
+  }
+
+  // First visit: the frame opens from a small window in its slot.
+  async function introHome() {
+    const my = ++motionToken;
+    const win = mountHome();
+    frameK = 1;
+    const slot = win.parentElement.getBoundingClientRect();
+    const small = { left: slot.left + slot.width * 0.32, top: slot.top + slot.height * 0.32, width: slot.width * 0.36, height: slot.height * 0.36 };
+    placeWindow(win, small, 999);
+    requestAnimationFrame(() => homeEl?.classList.add('rc-in'));
+    await animate(1500, (t) => {
+      if (my !== motionToken) return;
+      const e = easeOut(t);
+      placeWindow(win, lerpRect(small, slot, e), 999 + (6 - 999) * smooth(0, 0.7, t));
+    });
+    if (my === motionToken) dockWindow(win);
+  }
+
+  // Explore: text out, the window expands to full screen, hand over to the app.
+  async function leaveHome({ quick = false } = {}) {
+    if (!homeEl || busy) return;
+    busy = true;
+    motionToken++;
+    const el = homeEl;
+    const win = el.querySelector('.rc-earth-window');
+    const slot = win.getBoundingClientRect();
+    const visible = slot.bottom > 0 && slot.top < window.innerHeight;
+    onLeaveHome({ quick });
     if (quick || !visible) {
       cancelAnimationFrame(frameRaf);
       onHomeFrame(null, 0);
-      homeEl.classList.add('rc-home-leaving');
+      el.classList.add('rc-home-leaving');
       document.body.classList.remove('rc-home-active');
-      window.setTimeout(() => homeEl.remove(), 350);
+      window.setTimeout(() => el.remove(), 350);
+      homeEl = null;
+      busy = false;
       return;
     }
-    homeEl.classList.add('rc-home-opening');
-    const t0 = performance.now();
-    const DURATION = 1300;
-    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-    window.setTimeout(() => document.body.classList.remove('rc-home-active'), DURATION * 0.55);
-    const step = (now) => {
-      const t = Math.min(1, (now - t0) / DURATION);
-      frameK = 1 - ease(t);
-      if (t < 1) return;
-      cancelAnimationFrame(frameRaf);
-      onHomeFrame(null, 0);
-      homeEl.remove();
-    };
-    const tick = (now) => {
-      step(now);
-      if (document.getElementById('rc-home')) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+    el.classList.add('rc-out');
+    el.style.pointerEvents = 'none';
+    el.scrollTop = el.scrollTop; // freeze
+    await new Promise((r) => setTimeout(r, reduced ? 0 : 160));
+    const from = { left: slot.left, top: slot.top, width: slot.width, height: slot.height };
+    let uiShown = false;
+    await animate(1250, (t) => {
+      const e = easeIO(t);
+      placeWindow(win, lerpRect(from, fullRect(), e), 6 * (1 - e));
+      frameK = 1 - smooth(0.55, 1, e); // last stretch blends into the app's own globe framing
+      if (!uiShown && t > 0.7) { uiShown = true; document.body.classList.remove('rc-home-active'); }
+    });
+    cancelAnimationFrame(frameRaf);
+    onHomeFrame(null, 0);
+    el.remove();
+    homeEl = null;
+    busy = false;
   }
 
-  if (!skipHome) {
-    const home = createHome();
-    document.body.appendChild(home);
-    document.body.classList.add('rc-home-active');
-    trackEarth();
+  // Coming home (logo / browser back): the full-screen Earth shrinks back into
+  // its frame while the page flows in around it.
+  async function showHome() {
+    if (homeEl || busy) return;
+    busy = true;
+    const win = mountHome();
+    homeEl.scrollTop = 0;
+    const slotEl = win.parentElement;
+    frameK = 0;
+    placeWindow(win, fullRect(), 0);
+    let textIn = false;
+    await animate(1300, (t) => {
+      const e = easeIO(t);
+      const slot = slotEl.getBoundingClientRect();
+      placeWindow(win, lerpRect(fullRect(), slot, e), 6 * e);
+      frameK = smooth(0, 0.45, e);
+      if (!textIn && t > 0.3) { textIn = true; homeEl.classList.add('rc-in'); }
+    });
+    dockWindow(win);
+    frameK = 1;
+    busy = false;
   }
+
+  if (!skipHome) introHome();
 
   // "Find my room" lives in the top bar (main.js); comparing stays one tap away.
   const compareLauncher = button('Compare rooms', 'rc-floating-compare', () => openCompare());
@@ -426,6 +533,8 @@ export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFr
     openCompare,
     openDecision: () => decisionEngine.open(),
     closeHome: leaveHome,
+    showHome,
+    isHome: () => !!homeEl,
     addRoom(key) {
       if (rooms.some((room) => room.key === key) && !selected.includes(key) && selected.length < 3) selected.push(key);
       saveSelection();

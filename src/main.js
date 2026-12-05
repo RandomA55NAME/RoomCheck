@@ -232,10 +232,21 @@ setExploreNavigation(({ hotel, room }) => {
 });
 
 // #jw-king etc. in the address bar while you're in a room.
+// Browser history: every stage change is its own step, so the browser's
+// back / forward buttons walk room → city → Earth → homepage and back again.
+let historyLive = false; // off during boot
+let navFromHistory = false; // true while replaying a back / forward step
+let navSilent = false; // true while passing through the Earth on the way home (no history entry)
+function navState(key = currentStageKey) {
+  return { rc: key, hotel: state.hotel?.key || null, room: state.room?.key || null };
+}
 function setRoomHash() {
   const h = currentStageKey === 'room' && state.room ? ROOM_HASH[state.room.key] : '';
+  const url = h ? `#${h}` : window.location.pathname + window.location.search;
+  if (navSilent) return;
   try {
-    history.replaceState(null, '', h ? `#${h}` : window.location.pathname + window.location.search);
+    if (historyLive && !navFromHistory) history.pushState(navState(), '', url);
+    else history.replaceState(navState(), '', url);
   } catch (e) {
     /* history not available */
   }
@@ -460,4 +471,66 @@ roomcheckExperience = initRoomCheckExperience({
   skipHome: !!linked,
   // The homepage shows the live globe in its window and glides it out on Explore.
   onHomeFrame: (rect, k) => stages.globe.setHomeFrame?.(rect, k),
+  // Explore from the homepage is a history step (back returns home).
+  onLeaveHome: ({ quick }) => {
+    if (!quick && !navFromHistory) {
+      try { history.pushState(navState('globe'), '', window.location.pathname + window.location.search); } catch (e) { /* ignore */ }
+    }
+  },
+});
+
+// The homepage is the first history entry (unless opened from a room link).
+try {
+  history.replaceState(linked ? navState() : { rc: 'home' }, '', window.location.href);
+} catch (e) {
+  /* ignore */
+}
+historyLive = true;
+
+// Back to the homepage: fade to the Earth first if we're in a city or room,
+// then the full-screen Earth shrinks back into the homepage frame.
+async function goHome({ fromHistory = false } = {}) {
+  if (roomcheckExperience.isHome()) return;
+  closePlans();
+  hotelCard.close();
+  if (currentStageKey !== 'globe') {
+    navSilent = true;
+    const going = goToStage('globe');
+    navSilent = false;
+    await going;
+  }
+  if (!fromHistory) {
+    try { history.pushState({ rc: 'home' }, '', window.location.pathname + window.location.search); } catch (e) { /* ignore */ }
+  }
+  roomcheckExperience.showHome();
+}
+
+// The RoomCheck logo in the top bar takes you home.
+const logoEl = document.querySelector('.topbar .logo');
+if (logoEl) {
+  logoEl.classList.add('rc-home-link');
+  logoEl.setAttribute('role', 'link');
+  logoEl.setAttribute('tabindex', '0');
+  logoEl.title = 'Back to the RoomCheck homepage';
+  logoEl.addEventListener('click', () => goHome());
+  logoEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') goHome(); });
+}
+
+// Browser back / forward.
+window.addEventListener('popstate', (e) => {
+  const st = e.state;
+  if (!st || st.rc === 'home') {
+    goHome({ fromHistory: true });
+    return;
+  }
+  navFromHistory = true;
+  try {
+    if (roomcheckExperience.isHome()) roomcheckExperience.closeHome({ quick: st.rc !== 'globe' });
+    const room = st.room && rooms.find((r) => r.key === st.room);
+    const hotel = st.hotel && hotels.find((h) => h.key === st.hotel);
+    if (st.rc === 'room' && room && hotel) enterRoom(hotel, room);
+    else if (stages[st.rc]) goToStage(st.rc);
+  } finally {
+    navFromHistory = false;
+  }
 });
