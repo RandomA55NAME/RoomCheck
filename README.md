@@ -1,5 +1,6 @@
 # RoomCheck
-![Uploading GitHub avatar · dark@2x.png…]()
+<img width="2400" height="640" alt="Wordmark for the README@2x" src="https://github.com/user-attachments/assets/31d31014-f84f-40a3-b3de-1fc740da43b7" />
+
 
 See the real size of a hotel room before you book.
 
