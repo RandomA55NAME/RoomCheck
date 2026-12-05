@@ -57,3 +57,33 @@ body.rc-home-active{overflow:hidden!important}
 .rc-decision-warning{margin:11px 0 0;padding:9px 10px;background:#f0e7d8;color:#775f40;font-size:10px;line-height:1.5}
 .rc-small-primary{padding:9px 12px;font-size:10px}
 @media(max-width:760px){.rc-decision-body{grid-template-columns:1fr}.rc-decision-form{border-right:0;border-bottom:1px solid var(--rc-line)}.rc-decision-results{padding:15px}.rc-check-list{grid-template-columns:1fr}.rc-floating-decision{left:12px;bottom:145px}.rc-home-decision-actions{align-items:stretch;flex-direction:column}}
+
+/* Live Earth window: the homepage is see-through where the window is, so the
+   real 3D globe (running underneath) shows inside it. The cream page around
+   the window is painted by the window's own giant box-shadow, which fades
+   away on Explore while the globe glides out to full screen. */
+.rc-home{background:transparent}
+.rc-home-nav{position:relative;z-index:3}
+.rc-hero{position:relative;overflow:hidden}
+.rc-hero-copy{position:relative;z-index:2}
+.rc-collection,.rc-home-footer{background:var(--rc-paper)}
+.rc-home-intro,.rc-collection,.rc-decision-strip,.rc-home-footer{position:relative;z-index:2}
+.rc-earth-window{position:relative;z-index:1;display:block;width:100%;min-height:440px;height:min(55vw,560px);padding:0;border:1px solid rgba(180,154,114,.55);border-radius:6px;background:transparent;cursor:pointer;box-shadow:0 0 0 200vmax var(--rc-paper);transition:box-shadow 1s ease,border-color .6s ease}
+.rc-earth-window:hover{border-color:#b49a72}
+.rc-earth-window:focus-visible{outline:2px solid #b49a72;outline-offset:4px}
+.rc-earth-caption{text-align:left;transition:opacity .4s ease,transform .4s ease}
+.rc-earth-window:hover .rc-earth-caption{transform:translateY(-3px)}
+body.rc-home-active .globe-panel,body.rc-home-active .globe-labels,body.rc-home-active .breadcrumb,body.rc-home-active .roommatch-launcher,body.rc-home-active .daynight,body.rc-home-active .badge,body.rc-home-active .rc-floating-compare{opacity:0;pointer-events:none}
+.globe-panel,.breadcrumb,.roommatch-launcher,.daynight,.badge,.rc-floating-compare{transition:opacity .7s ease}
+/* Opening: everything but the Earth window fades and drifts away, the cream
+   surround dissolves, the frame fades; the globe itself is moved by main.js. */
+.rc-home-opening{pointer-events:none;overflow:hidden}
+.rc-home-opening .rc-home-nav,.rc-home-opening .rc-hero-copy,.rc-home-opening .rc-home-intro,.rc-home-opening .rc-collection,.rc-home-opening .rc-decision-strip,.rc-home-opening .rc-home-footer{opacity:0;transform:translateY(-14px);transition:opacity .55s ease,transform .7s ease}
+.rc-home-opening .rc-hero-copy{transform:translateX(-36px)}
+.rc-home-opening .rc-earth-window{box-shadow:0 0 0 200vmax rgba(244,240,232,0);border-color:transparent}
+.rc-home-opening .rc-earth-caption{opacity:0}
+@media(max-width:850px){.rc-earth-window{height:390px;min-height:0}}
+@media(max-width:560px){.rc-earth-window{height:300px}}
+/* Phones: the globe's hotel shortcuts sit at the bottom, so the floating
+   Compare button moves up beside the top bar instead of covering them. */
+@media(max-width:560px){.rc-floating-compare{top:118px;bottom:auto;right:10px;padding:9px 12px;font-size:11px}}

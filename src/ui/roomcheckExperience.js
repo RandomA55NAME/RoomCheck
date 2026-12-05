@@ -6,13 +6,16 @@ import { createRoomDecision } from './roomDecision.js';
 
 const STORAGE_KEY = 'roomcheck.compare.v1';
 
-export function initRoomCheckExperience({ onOpenRoom }) {
+// skipHome: open straight into the app (e.g. a shared room link).
+// onHomeFrame(rect, k): keeps the live 3D Earth framed in the homepage window
+// (k = 1) and glides it out to full screen (k → 0) when the visitor explores.
+export function initRoomCheckExperience({ onOpenRoom, skipHome = false, onHomeFrame = () => {} }) {
   let selected = readSelection();
   let modal = null;
   const decisionEngine = createRoomDecision({
     rooms,
     hotels,
-    onOpenRoom: (hotel, room) => { leaveHome(); onOpenRoom?.(hotel, room); },
+    onOpenRoom: (hotel, room) => { leaveHome({ quick: true }); onOpenRoom?.(hotel, room); },
     onAddToCompare: (key) => {
       if (!selected.includes(key) && selected.length < 3) selected.push(key);
       saveSelection();
@@ -279,8 +282,10 @@ export function initRoomCheckExperience({ onOpenRoom }) {
 
     const hero = document.createElement('section');
     hero.className = 'rc-hero';
-    hero.innerHTML = `<div class="rc-hero-copy"><p class="rc-eyebrow">A MORE CONSIDERED WAY TO STAY</p><h1>See the room<br><em>before you book.</em></h1><p class="rc-hero-lede">Go beyond the photographs. Explore real room layouts, understand the space and compare the details that make a stay right for you.</p><div class="rc-hero-actions"><button class="rc-primary" type="button" data-rc-explore>Explore hotel rooms <span>↗</span></button><button class="rc-secondary" type="button" data-rc-open-compare>Compare rooms</button><button class="rc-secondary" type="button" data-rc-open-decision>Find my room</button></div><p class="rc-hero-foot">EXPLORE · UNDERSTAND · DECIDE</p></div><div class="rc-hero-image"><img src="/assets/pullman_view_eiffel.jpg" alt="Hotel room view towards the Eiffel Tower"><div class="rc-image-caption"><span>ROOMCHECK ROOM COLLECTION</span><strong>See beyond the listing.</strong></div></div>`;
-    hero.querySelector('[data-rc-explore]').addEventListener('click', leaveHome);
+    hero.innerHTML = `<div class="rc-hero-copy"><p class="rc-eyebrow">A MORE CONSIDERED WAY TO STAY</p><h1>See the room<br><em>before you book.</em></h1><p class="rc-hero-lede">Go beyond the photographs. Explore real room layouts, understand the space and compare the details that make a stay right for you.</p><div class="rc-hero-actions"><button class="rc-primary" type="button" data-rc-explore>Explore hotel rooms <span>↗</span></button><button class="rc-secondary" type="button" data-rc-open-compare>Compare rooms</button><button class="rc-secondary" type="button" data-rc-open-decision>Find my room</button></div><p class="rc-hero-foot">EXPLORE · UNDERSTAND · DECIDE</p></div><button class="rc-earth-window" type="button" data-rc-earth aria-label="Explore the 3D Earth"><span class="rc-image-caption rc-earth-caption"><span>LIVE 3D EARTH · KL · PENANG · PARIS</span><strong>Tap the Earth to explore ↗</strong></span></button>`;
+    // The window shows the real 3D globe running underneath this page.
+    hero.querySelector('[data-rc-explore]').addEventListener('click', () => leaveHome());
+    hero.querySelector('[data-rc-earth]').addEventListener('click', () => leaveHome());
     hero.querySelector('[data-rc-open-compare]').addEventListener('click', () => openCompare());
     hero.querySelector('[data-rc-open-decision]').addEventListener('click', () => decisionEngine.open());
 
@@ -323,7 +328,7 @@ export function initRoomCheckExperience({ onOpenRoom }) {
           const city = places.find((place) => place.hotels.includes(hotel?.key));
           decisionEngine.open({ guests: 2, city: city?.key || 'all' });
         }),
-        button('Explore in 3D', 'rc-text-button', () => { leaveHome(); onOpenRoom?.(hotel, room); }),
+        button('Explore in 3D', 'rc-text-button', () => { leaveHome({ quick: true }); onOpenRoom?.(hotel, room); }),
         button(selected.includes(room.key) ? '✓ Added' : '+ Compare', selected.includes(room.key) ? 'rc-added-button' : 'rc-add-button', () => {
           if (selected.includes(room.key)) selected = selected.filter((key) => key !== room.key);
           else if (selected.length < 3) selected.push(room.key);
@@ -357,19 +362,65 @@ export function initRoomCheckExperience({ onOpenRoom }) {
     return home;
   }
 
-  function leaveHome() {
-    document.getElementById('rc-home')?.classList.add('rc-home-leaving');
-    document.body.classList.remove('rc-home-active');
-    window.setTimeout(() => document.getElementById('rc-home')?.remove(), 350);
+  // Keep the live Earth framed in the homepage window while the page is up
+  // (it follows scrolling and resizing).
+  let frameK = 1;
+  let frameRaf = 0;
+  let leaving = false;
+  function trackEarth() {
+    const win = document.querySelector('#rc-home .rc-earth-window');
+    if (win) onHomeFrame(win.getBoundingClientRect(), frameK);
+    frameRaf = requestAnimationFrame(trackEarth);
   }
 
-  const home = createHome();
-  document.body.appendChild(home);
-  document.body.classList.add('rc-home-active');
+  // Explore: the cream page dissolves while the Earth glides out of its
+  // window to the centre and grows to full screen. quick = straight into a
+  // room (no glide; the room stage fades in on its own).
+  function leaveHome({ quick = false } = {}) {
+    const homeEl = document.getElementById('rc-home');
+    if (!homeEl || leaving) return;
+    leaving = true;
+    const win = homeEl.querySelector('.rc-earth-window');
+    const rect = win?.getBoundingClientRect();
+    const visible = rect && rect.bottom > 0 && rect.top < window.innerHeight;
+    if (quick || !visible) {
+      cancelAnimationFrame(frameRaf);
+      onHomeFrame(null, 0);
+      homeEl.classList.add('rc-home-leaving');
+      document.body.classList.remove('rc-home-active');
+      window.setTimeout(() => homeEl.remove(), 350);
+      return;
+    }
+    homeEl.classList.add('rc-home-opening');
+    const t0 = performance.now();
+    const DURATION = 1300;
+    const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    window.setTimeout(() => document.body.classList.remove('rc-home-active'), DURATION * 0.55);
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / DURATION);
+      frameK = 1 - ease(t);
+      if (t < 1) return;
+      cancelAnimationFrame(frameRaf);
+      onHomeFrame(null, 0);
+      homeEl.remove();
+    };
+    const tick = (now) => {
+      step(now);
+      if (document.getElementById('rc-home')) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 
+  if (!skipHome) {
+    const home = createHome();
+    document.body.appendChild(home);
+    document.body.classList.add('rc-home-active');
+    trackEarth();
+  }
+
+  // "Find my room" lives in the top bar (main.js); comparing stays one tap away.
   const compareLauncher = button('Compare rooms', 'rc-floating-compare', () => openCompare());
-  const decisionLauncher = button('Find my room', 'rc-floating-decision', () => decisionEngine.open());
-  document.body.append(compareLauncher, decisionLauncher);
+  document.body.append(compareLauncher);
 
   return {
     openCompare,

@@ -13,7 +13,6 @@ import { createPenangStage } from './city/penang.js';
 import { createParisStage } from './city/paris.js';
 import { createRoomStage } from './roomStage.js';
 import { createHotelCard } from './ui/hotelCard.js';
-import { createRoomMatch } from './ui/roomMatch.js';
 import { places } from './data/places.js';
 import { hotels } from './data/hotels.js';
 import { rooms } from './data/rooms.js';
@@ -185,11 +184,20 @@ const hotelCard = createHotelCard({
   },
 });
 
-// RoomMatch is a standalone decision helper layered over the existing catalogue.
-// Selecting a result reuses enterRoom() and the original room-stage flow.
-roomMatchController = createRoomMatch({ onSelectRoom: (hotel, room) => enterRoom(hotel, room) });
-// The launcher is mounted into the persistent breadcrumb navigation by setBreadcrumb().
-crumbBar.appendChild(roomMatchController.launcher);
+// One "Find my room" everywhere: the top-bar launcher opens the same room
+// decision assistant as the homepage (ui/roomDecision.js via
+// roomcheckExperience). The launcher is kept in the breadcrumb bar by setBreadcrumb().
+{
+  const launcher = document.createElement('button');
+  launcher.type = 'button';
+  launcher.className = 'roommatch-launcher';
+  launcher.innerHTML = '<span aria-hidden="true">✦</span> Find my room';
+  launcher.setAttribute('aria-haspopup', 'dialog');
+  launcher.setAttribute('aria-label', 'Find a hotel room that matches your needs');
+  launcher.addEventListener('click', () => roomcheckExperience?.openDecision());
+  roomMatchController = { launcher };
+  crumbBar.appendChild(launcher);
+}
 
 // Walk into a room type (from the floor-plan comparison or a room link).
 function enterRoom(hotel, room) {
@@ -448,4 +456,8 @@ roomcheckExperience = initRoomCheckExperience({
   onOpenRoom: (hotel, room) => {
     if (hotel && room) enterRoom(hotel, room);
   },
+  // A shared room link (#jw-king …) opens straight into the room.
+  skipHome: !!linked,
+  // The homepage shows the live globe in its window and glides it out on Explore.
+  onHomeFrame: (rect, k) => stages.globe.setHomeFrame?.(rect, k),
 });

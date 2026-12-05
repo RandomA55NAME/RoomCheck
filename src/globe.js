@@ -66,6 +66,29 @@ export function createGlobeStage({ renderer, onArrive, toast }) {
     }, 3000);
   }
 
+  // Homepage frame: the landing page shows this Earth inside a window
+  // (rect in CSS px). k = 1 → framed in that window, 0 → the normal
+  // full-screen globe. "Explore" animates k from 1 to 0, so the Earth glides
+  // out of the window to the centre of the screen and grows as it goes.
+  let homeFrame = null; // { rect, k }
+  function setHomeFrame(rect, k = 1) {
+    homeFrame = rect && k > 0 ? { rect, k } : null;
+    if (homeFrame) controls.autoRotate = true;
+    else camera.clearViewOffset();
+  }
+  function applyHomeFrame() {
+    const { rect, k } = homeFrame;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const fit = Math.max(60, Math.min(rect.width, rect.height) * 0.84);
+    const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const dHome = (vh * 2.3 * camera.zoom) / (fit * 2 * tanH); // globe + glow ≈ 2.3 units across
+    camera.position.setLength(START_DISTANCE + (dHome - START_DISTANCE) * k);
+    camera.setViewOffset(vw, vh, -(cx - vw / 2) * k, -(cy - vh / 2) * k, vw, vh);
+  }
+
   /* ------------------------------------------------------ earth mesh --- */
 
   const texLoader = new THREE.TextureLoader();
@@ -414,6 +437,7 @@ export function createGlobeStage({ renderer, onArrive, toast }) {
     scene,
     camera,
     controls,
+    setHomeFrame,
     enter() {
       document.body.append(labelLayer, panelHost);
       // Camera reset for revisits from later stages: back to Malaysia.
@@ -433,6 +457,7 @@ export function createGlobeStage({ renderer, onArrive, toast }) {
         flyTween.update(dt);
       } else {
         controls.update();
+        if (homeFrame) applyHomeFrame();
       }
 
       // Pin pulse: rings breathe in and out on the surface.
