@@ -221,3 +221,20 @@ body.rc-home-active .globe-panel,body.rc-home-active .globe-labels,body.rc-home-
 /* The app's own top bar stays hidden behind the homepage header. */
 body.rc-home-active .topbar{opacity:0;pointer-events:none}
 .topbar{transition:opacity .7s ease}
+
+/* ----------------------------------------------------------------------
+   Fixes from the real-user test (tablet + phone photos, 5 Dec):
+   • Netlify adds a "Powered by Netlify" badge in the bottom-right corner of
+     the hosted site, so the room's arrows + minimap sit above it.
+   • In a room the floating "Compare rooms" button covered the minimap
+     (tablet) and the room toolbar (phone): it moves to the top right on
+     larger screens and hides on phones, where Compare is still in the hotel
+     card, Find my room and the homepage.
+   • On phones the "Layout estimated…" note sat over the room toolbar.
+   ---------------------------------------------------------------------- */
+.room-hud{bottom:64px}
+body[data-stage="room"] .rc-floating-compare{top:96px;bottom:auto;right:16px}
+@media(max-width:700px){
+  .rc-floating-compare{display:none}
+  body[data-stage="room"] .badge{top:158px}
+}

@@ -374,6 +374,7 @@ async function goToStage(key, opts = {}) {
   if (currentStage) currentStage.leave();
   currentStage = next;
   currentStageKey = key;
+  document.body.dataset.stage = key; // lets the CSS place floating buttons per stage
   setRoomHash();
 
   // City stages resolve cityReady() a little into their intro glide — but the
