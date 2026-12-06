@@ -43,7 +43,6 @@ above. Where sources disagree, the room's warnings in the app say so.
 | `view_sea_day.jpg`, `view_sea_night.jpg` | Sea window-view panoramas | Made by the team (generated in code) |
 | `view_paris_day.jpg`, `view_paris_night.jpg` | Paris window views | Made by the team (generated in code) |
 | `view_garden_day.jpg`, `view_garden_night.jpg` | Garden window views (night = darkened copy) | **TO FILL** (Valerie: the 360° garden photo's website / creator and licence) |
-| `earth.jpg`, `pullman_junior_suite_placeholder.jpg` | Not used by the app any more (an older world map and a placeholder) | Unused; safe to delete |
 
 ## Surface textures
 

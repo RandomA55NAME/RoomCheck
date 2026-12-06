@@ -1,12 +1,10 @@
 # Real-user testing
 
-On **5 Dec 2026** we asked family members to try the live site
-(https://roomcheck-shvt.netlify.app) on their own devices, with no help beyond
-"see if you can find a room and walk around it". Faces are left out of the
-photos on purpose, because this repo is public.
-
-> **To fill in:** who each tester is (for example "my mum"), their consent to take
-> part and be photographed, and a sentence or two of what each one said.
+On **5 Dec 2026** our parents (Valerie's parents and De Xuen's parents) tried
+the live site (https://roomcheck-shvt.netlify.app) on their own devices, with
+no help beyond "see if you can find a room and walk around it". Faces are left
+out of the photos on purpose, because this repo is public. All testers agreed
+to take part and to be photographed.
 
 | Tester | Device | What they tried |
 | --- | --- | --- |
@@ -25,7 +23,9 @@ photos on purpose, because this repo is public.
 
 ## What we saw
 
-**What they said:** [to fill in]
+**What they said:** they found it useful for booking, because seeing the room in
+3D gives a better understanding of the space than the listing photos alone, and
+they found the interface easy to use and easy to understand.
 
 **Bugs found by watching, and fixed on 6 Dec:**
 
