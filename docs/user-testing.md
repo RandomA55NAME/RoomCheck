@@ -1,7 +1,7 @@
 # Real-user testing
 
 On **5 Dec 2026** our parents (Valerie's parents and De Xuen's parents) tried
-the live site (https://roomcheck-shvt.netlify.app) on their own devices, with
+the live site (https://roomcheck-final.netlify.app) on their own devices, with
 no help beyond "see if you can find a room and walk around it". Faces are left
 out of the photos on purpose, because this repo is public. All testers agreed
 to take part and to be photographed.
