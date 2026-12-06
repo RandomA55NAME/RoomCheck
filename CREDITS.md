@@ -4,9 +4,6 @@ Everything RoomCheck shows that we did not make ourselves, and where it came fro
 Sources were accessed 1–5 Dec 2026. All 3D rooms, furniture, cities and landmarks
 are modelled in code by the team (no downloaded 3D models).
 
-> **To fill in before submitting:** the one row marked **TO FILL** needs its source
-> (website or creator) and licence, or the file should be replaced.
-
 ## Hotel listing photos
 
 The photos belong to the hotels (or their photographers). RoomCheck shows them only
@@ -42,7 +39,7 @@ above. Where sources disagree, the room's warnings in the app say so.
 | `view_day.jpg`, `view_night.jpg` | KL window-view panoramas (night = darkened copy) | "Paul Lobe Haus" HDRI by Greg Zaal, Poly Haven. CC0 (public domain). https://polyhaven.com/a/paul_lobe_haus |
 | `view_sea_day.jpg`, `view_sea_night.jpg` | Sea window-view panoramas | Made by the team (generated in code) |
 | `view_paris_day.jpg`, `view_paris_night.jpg` | Paris window views | Made by the team (generated in code) |
-| `view_garden_day.jpg`, `view_garden_night.jpg` | Garden window views (night = darkened copy) | **TO FILL** (Valerie: the 360° garden photo's website / creator and licence) |
+| `view_garden_day.jpg`, `view_garden_night.jpg` | Garden window view in the Classic Twin (night = darkened copy) | A photo of the Pullman Paris Tour Eiffel's own garden, from the hotel's Tripadvisor pages (https://www.tripadvisor.de/Hotel_Feature-g187147-d197985-zft9166-Pullman_Paris_Tour_Eiffel.html). The photographer is not stated; © its owner. Used only to show the room's view, like the listing photos. Edges extended (blurred) by the team to fill the panorama |
 
 ## Surface textures
 
