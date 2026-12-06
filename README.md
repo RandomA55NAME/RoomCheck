@@ -4,7 +4,7 @@
 
 See the real size of a hotel room before you book.
 
-**Live:** https://roomcheck-shvt.netlify.app
+**Live:** https://roomcheck-final.netlify.app
 
 ## Who it's for
 
